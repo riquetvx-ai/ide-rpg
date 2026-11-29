@@ -1,90 +1,42 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="pt-BR">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>Pipa 3D - Bairros & Relo Online/Offline</title>
-  <link rel="stylesheet" href="style.css" />
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+  <meta name="theme-color" content="#1c3038">
+  <title>Guerra de Pipas</title>
+  <link rel="stylesheet" href="/style.css">
 </head>
 <body>
-  <div id="menu-overlay">
-    <div class="menu-card">
-      <h1>🪁 PIPA 3D: LAJE & RELO</h1>
-      <p class="subtitle">Bairros realistas • Modo Offline (Bots) & Online</p>
-
-      <div class="form-group">
-        <label for="player-name">Seu Vulgo / Nome</label>
-        <input type="text" id="player-name" placeholder="Ex: Zé da Laje" maxlength="16" value="Pipeiro_01" />
-      </div>
-
-      <div class="form-row">
-        <div class="form-group">
-          <label for="kite-color">Cor da Pipa</label>
-          <select id="kite-color">
-            <option value="#ff2e4c">Raia Vermelha</option>
-            <option value="#00c3ff">Peixinho Azul</option>
-            <option value="#ffcc00">Cafifa Amarela</option>
-            <option value="#2ecc71">Pipa Verde Neon</option>
-            <option value="#9b59b6">Roxa Estrelada</option>
-            <option value="#ffffff">Branca Clássica</option>
-          </select>
-        </div>
-
-        <div class="form-group">
-          <label for="line-type">Tipo de Linha</label>
-          <select id="line-type">
-            <option value="pura">Linha Pura (1x)</option>
-            <option value="cerol" selected>Cerol Fino (1.5x)</option>
-            <option value="chilena">Linha Chilena (2.2x)</option>
-          </select>
-        </div>
-      </div>
-
-      <div class="btn-group">
-        <button id="btn-offline" class="btn primary">🎮 Jogar Offline (Contra Bots)</button>
-        <button id="btn-online" class="btn secondary">🌐 Jogar Online (Multiplayer)</button>
-      </div>
-
-      <div class="controls-help">
-        <strong>Controles:</strong><br/>
-        <span><b>W / Seta Cima:</b> Puxar / Dar Carretilha (Sobe e Gira)</span> •
-        <span><b>S / Seta Baixo:</b> Descarregar Linha (Debicar)</span><br/>
-        <span><b>A / D ou Setas:</b> Direcionar Pipa (Esquerda / Direita)</span> •
-        <span><b>Mouse (Arrastar):</b> Girar Câmera na Laje</span>
-      </div>
+  <div id="game"></div>
+  <header class="topbar">
+    <div class="brand">🪁 GUERRA DE PIPAS</div>
+    <div class="stats"><span id="modeLabel">MODO LIVRE</span><span>✂️ <b id="score">0</b></span><span>👥 <b id="players">1</b></span></div>
+  </header>
+  <section id="menu" class="panel">
+    <div class="logo">🪁</div><h1>GUERRA DE PIPAS</h1>
+    <p>Um bairro, muitas pipas e uma disputa pelo céu. Mostre sua habilidade.</p>
+    <input id="playerName" maxlength="16" placeholder="Seu nome" value="Pipeiro">
+    <div class="choices">
+      <button id="offlineBtn" class="primary">JOGAR OFFLINE</button>
+      <button id="onlineBtn">JOGAR ONLINE</button>
     </div>
+    <small>Visual 3D renovado • Bairro brasileiro • Offline e multiplayer online</small>
+  </section>
+  <aside id="hud" class="hud hidden">
+    <div class="hint" id="hint">WASD ou setas para mover • Espaço para puxar a linha</div>
+    <button id="cutBtn" class="cut">✂️ CORTAR LINHA</button>
+    <button id="exitBtn" class="exit">SAIR</button>
+  </aside>
+  <div class="mobile-controls" id="mobileControls">
+    <div class="dpad">
+      <button data-key="up">▲</button>
+      <div><button data-key="left">◀</button><button data-key="down">▼</button><button data-key="right">▶</button></div>
+    </div>
+    <button id="mobileCut" class="cut">✂️ CORTAR</button>
   </div>
-
-  <div id="hud" class="hidden">
-    <div class="hud-top">
-      <div class="stat-box">
-        <span id="mode-badge" class="badge">OFFLINE</span>
-        <span id="score-display">Cortes: 0</span>
-        <span id="tension-display">Linha: 120m</span>
-      </div>
-      <div id="kill-feed"></div>
-      <button id="btn-respawn" class="btn small hidden">🪁 Botar Outra Pipa</button>
-    </div>
-
-    <div id="alert-banner" class="hidden"></div>
-
-    <!-- Controles Touch para Celular -->
-    <div id="mobile-controls">
-      <div class="dpad">
-        <button id="m-left">◀</button>
-        <button id="m-right">▶</button>
-      </div>
-      <div class="actions">
-        <button id="m-pull" class="pull-btn">PUXAR</button>
-        <button id="m-release" class="rel-btn">DESCARREGAR</button>
-      </div>
-    </div>
-  </div>
-
-  <canvas id="game-canvas"></canvas>
-
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <div id="toast"></div>
   <script src="/socket.io/socket.io.js"></script>
-  <script src="game.js"></script>
+  <script type="module" src="/game.js"></script>
 </body>
 </html>

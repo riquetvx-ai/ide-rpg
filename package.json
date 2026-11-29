@@ -1,16 +1,18 @@
 {
-  "name": "pipa-3d-bairros",
-  "version": "1.0.0",
-  "description": "Jogo de Pipa 3D com bairros realistas, modo offline (bots) e multiplayer online para Render",
+  "name": "guerra-de-pipas",
+  "version": "3.0.0",
+  "private": true,
+  "description": "Guerra de Pipas 3D - bairros brasileiros realistas estilizados",
   "main": "server.js",
   "scripts": {
     "start": "node server.js"
   },
-  "dependencies": {
-    "express": "^4.19.2",
-    "socket.io": "^4.7.5"
-  },
   "engines": {
-    "node": ">=18.0.0"
+    "node": ">=18"
+  },
+  "dependencies": {
+    "express": "^4.21.2",
+    "socket.io": "^4.8.1",
+    "three": "^0.170.0"
   }
 }

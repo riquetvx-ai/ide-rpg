@@ -1,752 +1,322 @@
-// ==========================================
-// PIPA 3D: BAIRROS REALISTAS & RELO
-// ==========================================
+import * as THREE from '/vendor/three/build/three.module.js';
 
-let scene, camera, renderer;
-let mode = 'offline'; // 'offline' | 'online'
-let socket = null;
-let myName = 'Pipeiro';
-let myColor = '#ff2e4c';
-let myLineType = 'chilena';
-let score = 0;
+const root = document.getElementById('game');
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x8fc8e8);
+scene.fog = new THREE.Fog(0x9bc9df, 55, 155);
 
-// Estado do Jogador na Laje
-const playerHand = new THREE.Vector3(0, 6.4, 0);
-const keys = { left: false, right: false, pull: false, release: false };
+const camera = new THREE.PerspectiveCamera(58, innerWidth / innerHeight, .1, 240);
+camera.position.set(0, 8, 18);
 
-// Física da Pipa do Jogador
-const myKite = {
-  mesh: null,
-  lineMesh: null,
-  tailPoints: [],
-  tailMeshes: [],
-  pos: new THREE.Vector3(0, 26, -35),
-  vel: new THREE.Vector3(0, 0, 0),
-  yaw: 0,
-  roll: 0,
-  pitch: 0.35,
-  lineLength: 55,
-  pulling: false,
-  cut: false
+const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 1.65));
+renderer.setSize(innerWidth, innerHeight);
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.12;
+root.appendChild(renderer.domElement);
+
+scene.add(new THREE.HemisphereLight(0xd9efff, 0x6b6048, 1.65));
+const sun = new THREE.DirectionalLight(0xffe1b5, 2.45);
+sun.position.set(-35, 55, 28);
+sun.castShadow = true;
+sun.shadow.mapSize.set(1024, 1024);
+sun.shadow.camera.left = -48; sun.shadow.camera.right = 48;
+sun.shadow.camera.top = 48; sun.shadow.camera.bottom = -48;
+sun.shadow.bias = -.00025;
+scene.add(sun);
+
+const mats = {};
+function mat(color, roughness=.88, metalness=0) {
+  const key = `${color}-${roughness}-${metalness}`;
+  return mats[key] || (mats[key] = new THREE.MeshStandardMaterial({ color, roughness, metalness }));
+}
+function mesh(geo, material, x=0, y=0, z=0, cast=true) {
+  const m = new THREE.Mesh(geo, material);
+  m.position.set(x,y,z); m.castShadow=cast; m.receiveShadow=true; scene.add(m); return m;
+}
+function box(w,h,d,color,x,y,z, opts={}) {
+  return mesh(new THREE.BoxGeometry(w,h,d), mat(color, opts.roughness ?? .9, opts.metalness ?? 0), x,y,z, opts.cast ?? true);
+}
+function cylinder(rt,rb,h,color,x,y,z,segments=8) {
+  return mesh(new THREE.CylinderGeometry(rt,rb,h,segments), mat(color),x,y,z);
+}
+
+// Terreno, rua, sarjetas e calçadas
+mesh(new THREE.PlaneGeometry(240,240), mat(0x71865a), 0,-1.28,0,false).rotation.x=-Math.PI/2;
+box(220,.12,13,0x343b40,0,-1.16,-13,{roughness:1});
+box(220,.18,2.2,0xb7b5a8,0,-1.08,-20.55);
+box(220,.18,2.2,0xb7b5a8,0,-1.08,-5.45);
+box(220,.09,.18,0xd7d0bd,0,-.98,-19.35);
+box(220,.09,.18,0xd7d0bd,0,-.98,-6.65);
+for(let x=-105;x<110;x+=8) box(3.2,.025,.12,0xc9c3a8,x,-1.08,-13);
+for(let z=-55;z<40;z+=4) {
+  box(.16,.015,.16,0xaca99c,-24,-1.08,z);
+  box(.16,.015,.16,0xaca99c,24,-1.08,z);
+}
+// Remendos e tampas de bueiro
+for(let i=0;i<13;i++){
+ const x=-55+i*9.2;
+ const patch=mesh(new THREE.CircleGeometry(.55,16),mat(0x41464a),x,-1.085,-13,false);
+ patch.rotation.x=-Math.PI/2; patch.scale.set(1.7,.7,1);
+}
+const drain=mesh(new THREE.CylinderGeometry(.48,.48,.035,24),mat(0x565b5c),-13,-1.06,-18.7,false);
+drain.rotation.x=Math.PI/2;
+
+// Casas brasileiras em duas fileiras, fachadas com variação
+const houseColors=[0xc68f6a,0xd9c49b,0xb9c4b3,0xc47f72,0xd7d0b8,0x9eafad,0xd2a66f,0xaeb6c9];
+const roofColors=[0x754b3b,0x8b5541,0x5e5550,0x9a674b];
+function makeHouse(x,z,i,frontSign=1){
+ const w=5.3+(i%3)*.55, d=5.2+(i%2)*.5, h=3.1+(i%4)*.22;
+ const c=houseColors[i%houseColors.length];
+ box(w,h,d,c,x,h/2-1.25,z);
+ // platibanda / telhado de telha
+ box(w+.25,.22,d+.22,0xeee3d0,x,h-1.2,z);
+ const roof=mesh(new THREE.ConeGeometry(w*.79,1.45,4),mat(roofColors[i%4]),x,h-.38,z);
+ roof.rotation.y=Math.PI/4;
+ // faixa de pintura e rodapé
+ box(w,.32,d+.08,0xeee1c9,x,-.88,z);
+ const front=z+frontSign*(d/2+.055);
+ // porta e janelas
+ box(1.05,2.15,.13,0x594332,x-.95,-.05,front);
+ box(.14,2.15,.16,0x3b3028,x-.95, -.05,front+.075);
+ for(const wx of [x+.75,x+2.05]){
+   box(.98,.95,.12,0x344c54,wx,.48,front);
+   box(.86,.82,.035,0x8ec5d0,wx,.5,front+.08);
+   box(1.08,.12,.18,0xf1e8d6,wx,1.03,front+.08);
+   box(.1,1.02,.16,0xf1e8d6,wx,.48,front+.1);
+   box(1.05,.12,.18,0xf1e8d6,wx,-.04,front+.08);
+ }
+ // muro baixo e portão de garagem
+ const wallZ=front+frontSign*.62;
+ box(w+.8,1.25,.3,0xc9bba4,x,-.55,wallZ);
+ box(2.65,1.55,.16,0x4d5558,x+1.05,-.35,wallZ+frontSign*.18);
+ for(let k=0;k<9;k++) box(.055,1.45,.2,0x87908c,x-.17+k*.3,-.35,wallZ+frontSign*.28);
+ // calçada individual
+ box(w+1.5,.22,2.2,0xaaa79b,x,-1.03,front+frontSign*1.6);
+ // caixa de correio
+ box(.45,.42,.35,0x52615e,x-2.05,-.28,wallZ+frontSign*.3);
+ // ar condicionado
+ if(i%3===0) box(.85,.42,.48,0xe3e4df,x+2.15,1.65,front-frontSign*.15);
+ // antena
+ if(i%2===0){cylinder(.025,.025,1.8,0x555c5c,x-1.8,h+.7,z);cylinder(.02,.02,1.2,0x555c5c,x-1.8,h+1.3,z,6).rotation.z=Math.PI/2;}
+}
+for(let i=0;i<11;i++){
+ const x=-46+i*9.2;
+ makeHouse(x,-29,i,1);
+ makeHouse(x,3,i+4,-1);
+}
+// Ruas laterais / vielas
+for(const x of [-52,52]) {
+ box(7,.08,115,0x4a5051,x,-1.17,-13);
+ box(.7,.16,115,0xb9b3a4,x-3.8,-1.08,-13);
+ box(.7,.16,115,0xb9b3a4,x+3.8,-1.08,-13);
+}
+
+// Postes, braços, isoladores e fios elétricos
+const poles=[];
+function makePole(x,z,h=9){
+ cylinder(.18,.28,h,0x6e6659,x,h/2-1.15,z,8);
+ box(2.4,.16,.18,0x554d43,x,h-.95,z);
+ for(const dx of [-.85,0,.85]){
+   cylinder(.07,.07,.48,0x333b3b,x+dx,h-.68,z,8);
+   cylinder(.035,.035,.22,0x252e31,x+dx,h-.32,z,8);
+ }
+ poles.push(new THREE.Vector3(x,h-1.15,z));
+}
+for(let x=-48;x<=48;x+=16){makePole(x,-6.1,9.5);makePole(x,-20,9);}
+function wire(points){
+ const curve=new THREE.CatmullRomCurve3(points);
+ const line=new THREE.Mesh(new THREE.TubeGeometry(curve,40,.025,5,false),mat(0x30383b, .7));
+ scene.add(line);
+}
+for(let row of [-6.1,-20]){
+ for(let j=-1;j<=1;j++){
+  const pts=[];
+  for(let x=-48;x<=48;x+=16) pts.push(new THREE.Vector3(x+j*.75,8.1-Math.cos((x+48)/96*Math.PI)*.7,row));
+  wire(pts);
+ }
+}
+
+// Árvores, arbustos e vegetação
+function tree(x,z,s=1){
+ cylinder(.16*s,.25*s,2.2*s,0x654832,x,-.05*s,z,7);
+ const greens=[0x496f43,0x5c804a,0x6d8b50];
+ for(let i=0;i<4;i++){
+  const crown=mesh(new THREE.IcosahedronGeometry((1.05+(i%2)*.22)*s,1),mat(greens[i%3]),x+(i%2-.5)*.5*s,1.35*s+(i%3)*.38*s,z+(i%2-.5)*.4*s);
+  crown.scale.y=1.1;
+ }
+}
+for(let i=0;i<17;i++){tree(-45+i*5.5,-4.4,.75+(i%3)*.12);if(i%2===0)tree(-42+i*6.5,-23.5,.8)}
+// Jardim / campinho ao fundo
+box(18,.12,13,0x4c7849,34,-1.16,-32);
+box(18,.08,.16,0xe1d9bd,34,-1.05,-38.4);
+box(18,.08,.16,0xe1d9bd,34,-1.05,-25.6);
+box(.08,.08,13,0xe1d9bd,25,-1.05,-32);
+box(.08,.08,13,0xe1d9bd,43,-1.05,-32);
+for(const x of [30,38]){box(.12,1.1,.12,0xe8e1ce,x,-.55,-32);box(2.3,.08,.12,0xe8e1ce,x,-.05,-32)}
+// Carros estacionados simples, com volume e vidros
+function car(x,z,color){
+ const g=new THREE.Group();
+ const body=new THREE.Mesh(new THREE.BoxGeometry(3.5,.85,1.65),mat(color,.55));body.position.y=.1;g.add(body);
+ const cabin=new THREE.Mesh(new THREE.BoxGeometry(1.9,.8,1.4),mat(0x34454d,.35));cabin.position.set(-.15,.78,0);g.add(cabin);
+ for(const wx of [-1.1,1.1]) for(const zz of [-.86,.86]){
+  const wheel=new THREE.Mesh(new THREE.CylinderGeometry(.36,.36,.22,12),mat(0x202326));
+  wheel.rotation.x=Math.PI/2;wheel.position.set(wx,-.32,zz);g.add(wheel);
+ }
+ g.position.set(x,-.85,z);g.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true}});scene.add(g);
+}
+car(-18,-8,0x8d3730);car(16,-18,0xb8b8ad);car(42,-8,0x315b76);
+
+// Nuvens volumétricas leves
+const clouds=[];
+for(let i=0;i<11;i++){
+ const g=new THREE.Group();
+ for(let j=0;j<5;j++){
+  const c=new THREE.Mesh(new THREE.SphereGeometry(1.1+(j%3)*.35,12,9),mat(0xf8fbfc,.98));
+  c.position.set(j*1.25,Math.sin(j)*.28,Math.cos(j)*.25);g.add(c);
+ }
+ g.position.set((i%4)*24-38,16+(i%3)*2,-38-Math.floor(i/4)*18);
+ scene.add(g);clouds.push(g);
+}
+
+// Pipas com painel colorido, varetas e rabiola
+function makeKite(color=0xff5533){
+ const g=new THREE.Group();
+ const cloth=mat(color,.62);
+ const shape=new THREE.Shape();shape.moveTo(0,1.05);shape.lineTo(.76,0);shape.lineTo(0,-1.05);shape.lineTo(-.76,0);shape.closePath();
+ const kiteMesh=new THREE.Mesh(new THREE.ShapeGeometry(shape),new THREE.MeshStandardMaterial({color,side:THREE.DoubleSide,roughness:.7}));
+ kiteMesh.position.z=.04;g.add(kiteMesh);
+ const wood=mat(0x513d2c);
+ const spine=new THREE.Mesh(new THREE.CylinderGeometry(.022,.022,2.15,6),wood);spine.position.z=.08;g.add(spine);
+ const cross=new THREE.Mesh(new THREE.CylinderGeometry(.018,.018,1.55,6),wood);cross.rotation.z=Math.PI/2;cross.position.z=.08;g.add(cross);
+ const tailMat=mat(0xf3e6c9);
+ const tail=new THREE.Mesh(new THREE.CylinderGeometry(.014,.01,2.5,5),tailMat);tail.position.y=-2.05;g.add(tail);
+ const bows=[];
+ for(let i=0;i<5;i++){
+  const bow=new THREE.Mesh(new THREE.SphereGeometry(.12,8,6),mat(i%2?0xf4e7ce:color));
+  bow.position.set(Math.sin(i*1.8)*.09,-1.2-i*.43,.02);g.add(bow);bows.push(bow);
+ }
+ g.userData.bows=bows;g.scale.setScalar(.88);return g;
+}
+function makePerson(color=0x355c72){
+ const g=new THREE.Group(), shirt=mat(color), skin=mat(0xb98260), pants=mat(0x27323b), shoe=mat(0x202326);
+ const torso=new THREE.Mesh(new THREE.CapsuleGeometry(.31,.68,4,8),shirt);torso.position.y=.98;g.add(torso);
+ const head=new THREE.Mesh(new THREE.SphereGeometry(.25,14,12),skin);head.position.y=1.67;g.add(head);
+ const hair=new THREE.Mesh(new THREE.SphereGeometry(.26,12,9),mat(0x29221e));hair.position.set(0,1.79,0);hair.scale.y=.55;g.add(hair);
+ for(const x of [-.15,.15]){
+  const leg=new THREE.Mesh(new THREE.CapsuleGeometry(.105,.52,3,7),pants);leg.position.set(x,.28,0);g.add(leg);
+  const foot=new THREE.Mesh(new THREE.BoxGeometry(.22,.12,.36),shoe);foot.position.set(x,.02,.08);g.add(foot);
+ }
+ for(const x of [-1,1]){
+  const arm=new THREE.Mesh(new THREE.CapsuleGeometry(.09,.52,3,7),skin);arm.position.set(x*.39,1.08,0);arm.rotation.z=x*.32;g.add(arm);
+ }
+ g.traverse(o=>{if(o.isMesh)o.castShadow=true});return g;
+}
+const player=makePerson();scene.add(player);player.position.set(0,-1.15,5);
+const kite=makeKite(0xe65c3b);scene.add(kite);
+const lineMat=new THREE.LineBasicMaterial({color:0xf7f0dd});
+let tether;
+function setLine(){
+ if(tether){scene.remove(tether);tether.geometry.dispose()}
+ const pts=[new THREE.Vector3(player.position.x,player.position.y+1.35,player.position.z),new THREE.Vector3(kite.position.x,kite.position.y-.7,kite.position.z)];
+ tether=new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts),lineMat);scene.add(tether);
+}
+const bots=[],remote=new Map();
+function addBot(i){
+ const k=makeKite([0x277fb1,0xe3b548,0x8b6ba8,0x4e987d][i%4]);scene.add(k);
+ k.position.set(Math.random()*14-7,5+Math.random()*4,-8-Math.random()*10);
+ bots.push({kite:k,phase:Math.random()*6,alive:true});
+}
+for(let i=0;i<4;i++)addBot(i);
+let socket=null,online=false,playing=false,score=0;
+const keys={},touch={up:false,down:false,left:false,right:false};
+const menu=document.getElementById('menu'),hud=document.getElementById('hud'),toastEl=document.getElementById('toast');
+function toast(t){toastEl.textContent=t;toastEl.classList.add('show');setTimeout(()=>toastEl.classList.remove('show'),1800)}
+function updateScore(){document.getElementById('score').textContent=score}
+function updateCount(){document.getElementById('players').textContent=online?remote.size+1:1}
+function upsertRemote(p){
+ let r=remote.get(p.id);
+ if(!r){r={kite:makeKite(p.color||0x277fb1),person:makePerson(0x527b8a),name:p.name};scene.add(r.kite,r.person);remote.set(p.id,r)}
+ r.kite.position.set(p.x,p.y,p.z);r.person.position.set(p.x,-1.15,p.z+2);r.person.rotation.y=p.rot||0;updateCount();
+}
+function start(isOnline){
+ online=isOnline;playing=true;menu.classList.add('hidden');hud.classList.remove('hidden');
+ document.getElementById('modeLabel').textContent=online?'MULTIPLAYER':'MODO LIVRE';
+ document.getElementById('hint').textContent=innerWidth<700?'Setas: andar e controlar pipa • Cortar':'WASD: andar • Setas: controlar pipa • Espaço: cortar linha';
+ if(online){
+  socket=io();
+  socket.on('connect',()=>socket.emit('join-game',{name:document.getElementById('playerName').value||'Pipeiro',color:0xe65c3b}));
+  socket.on('players',list=>list.forEach(p=>{if(p.id!==socket.id)upsertRemote(p)}));
+  socket.on('player-joined',p=>{upsertRemote(p);toast(p.name+' entrou no céu!')});
+  socket.on('player-moved',upsertRemote);
+  socket.on('player-left',id=>{const r=remote.get(id);if(r){scene.remove(r.kite,r.person);remote.delete(id)}updateCount()});
+  socket.on('cut-result',d=>{if(!d.ok)toast(d.message)});
+  socket.on('cut-success',d=>{
+   if(d.attackerId===socket.id){score=d.score;updateScore();toast('LINHA CORTADA! +1 ponto')}
+   else if(d.targetId===socket.id)toast('SUA PIPA FOI CORTADA!');
+   else toast(d.attackerName+' cortou uma pipa!');
+   if(d.targetId!==socket.id){const r=remote.get(d.targetId);if(r){r.kite.visible=false;setTimeout(()=>{if(r.kite)r.kite.visible=true},1800)}}
+  });
+ }else toast('Treino iniciado! Ande pelo bairro e alcance as pipas.');
+}
+function cut(){
+ if(!playing)return;
+ if(online){socket?.emit('cut-request');return}
+ let target=null,dist=5.2;
+ for(const b of bots){if(!b.alive)continue;const d=kite.position.distanceTo(b.kite.position);if(d<dist){dist=d;target=b}}
+ if(target){score++;updateScore();toast('LINHA CORTADA! +1 ponto');target.alive=false;target.kite.visible=false;
+  setTimeout(()=>{target.kite.position.set(Math.random()*16-8,5+Math.random()*7,-7-Math.random()*12);target.alive=true;target.kite.visible=true},1800)
+ }else toast('Aproxime sua pipa de outra!');
+}
+document.getElementById('offlineBtn').onclick=()=>start(false);
+document.getElementById('onlineBtn').onclick=()=>start(true);
+document.getElementById('cutBtn').onclick=cut;document.getElementById('mobileCut').onclick=cut;
+document.getElementById('exitBtn').onclick=()=>{
+ playing=false;socket?.disconnect();socket=null;online=false;
+ remote.forEach(r=>scene.remove(r.kite,r.person));remote.clear();
+ hud.classList.add('hidden');menu.classList.remove('hidden');updateCount();
 };
-
-// Bots (Modo Offline) & Outros Jogadores (Online)
-const bots = [];
-const remotePlayers = {};
-const powerLines = []; // Segmentos de fios elétricos para colisão
-
-const LINE_POWER = {
-  pura: 1.0,
-  cerol: 1.5,
-  chilena: 2.2
-};
-
-// ==========================================
-// 1. INICIALIZAÇÃO DA CENA 3D & TEXTURAS PROCEDURAIS
-// ==========================================
-function createProceduralTexture(type) {
-  const canvas = document.createElement('canvas');
-  canvas.width = 256;
-  canvas.height = 256;
-  const ctx = canvas.getContext('2d');
-
-  if (type === 'brick') {
-    ctx.fillStyle = '#9c4a33';
-    ctx.fillRect(0, 0, 256, 256);
-    ctx.fillStyle = '#7d3825';
-    for (let y = 0; y < 256; y += 16) {
-      const offset = (y / 16) % 2 === 0 ? 0 : 16;
-      for (let x = 0; x < 256; x += 32) {
-        ctx.fillRect(x + offset, y, 28, 12);
-      }
-    }
-  } else if (type === 'plaster') {
-    const colors = ['#d9cbb8', '#c8d6e5', '#f5cd79', '#e77f67', '#dfe4ea'];
-    ctx.fillStyle = colors[Math.floor(Math.random() * colors.length)];
-    ctx.fillRect(0, 0, 256, 256);
-    for (let i = 0; i < 600; i++) {
-      ctx.fillStyle = 'rgba(0,0,0,0.04)';
-      ctx.fillRect(Math.random() * 256, Math.random() * 256, 4, 4);
-    }
-  } else if (type === 'asphalt') {
-    ctx.fillStyle = '#2f3542';
-    ctx.fillRect(0, 0, 256, 256);
-    for (let i = 0; i < 1200; i++) {
-      ctx.fillStyle = Math.random() > 0.5 ? 'rgba(255,255,255,0.04)' : 'rgba(0,0,0,0.08)';
-      ctx.fillRect(Math.random() * 256, Math.random() * 256, 3, 3);
-    }
-    ctx.fillStyle = '#f1c40f';
-    ctx.fillRect(122, 0, 12, 110);
-    ctx.fillRect(122, 146, 12, 110);
-  }
-
-  const tex = new THREE.CanvasTexture(canvas);
-  tex.wrapS = THREE.RepeatWrapping;
-  tex.wrapT = THREE.RepeatWrapping;
-  return tex;
+addEventListener('keydown',e=>{keys[e.key.toLowerCase()]=true;if(e.code==='Space'){e.preventDefault();cut()}});
+addEventListener('keyup',e=>keys[e.key.toLowerCase()]=false);
+document.querySelectorAll('[data-key]').forEach(btn=>{
+ const k=btn.dataset.key;
+ const on=e=>{e.preventDefault();touch[k]=true;btn.classList.add('active')};
+ const off=e=>{e.preventDefault();touch[k]=false;btn.classList.remove('active')};
+ btn.addEventListener('pointerdown',on);btn.addEventListener('pointerup',off);btn.addEventListener('pointerleave',off);btn.addEventListener('pointercancel',off);
+});
+let lastSend=0;
+function animate(t){
+ requestAnimationFrame(animate);
+ const dt=Math.min(.04,(t-(animate.last||t))/1000);animate.last=t;
+ clouds.forEach((c,i)=>{c.position.x+=dt*(.18+i*.018);if(c.position.x>58)c.position.x=-58});
+ if(playing){
+  const l=keys.a||keys.arrowleft||touch.left,r=keys.d||keys.arrowright||touch.right;
+  const f=keys.w||keys.arrowup||touch.up,b=keys.s||keys.arrowdown||touch.down;
+  player.position.x+=((r?1:0)-(l?1:0))*dt*4.7;
+  player.position.z+=((b?1:0)-(f?1:0))*dt*4.7;
+  player.position.x=THREE.MathUtils.clamp(player.position.x,-48,48);
+  player.position.z=THREE.MathUtils.clamp(player.position.z,-40,15);
+  const kiteLeft=keys.arrowleft||touch.left,kiteRight=keys.arrowright||touch.right;
+  kite.position.x=THREE.MathUtils.lerp(kite.position.x,player.position.x+(kiteRight?3:kiteLeft?-3:Math.sin(t*.0007)*1.5),.035);
+  kite.position.y=THREE.MathUtils.clamp(kite.position.y+((keys.arrowup||touch.up)?dt*4:0)-((keys.arrowdown||touch.down)?dt*4:0),2.5,17);
+  kite.position.z=THREE.MathUtils.lerp(kite.position.z,player.position.z-7,.025);
+  kite.rotation.z=THREE.MathUtils.lerp(kite.rotation.z,(kiteLeft?.25:0)+(kiteRight?-.25:0),.08);
+  kite.userData.bows.forEach((b,i)=>{b.position.x=Math.sin(t*.004+i)*.1});
+  bots.forEach((o,i)=>{if(!o.alive||online)return;o.phase+=dt;o.kite.position.x=Math.sin(o.phase*.65+i)*8;o.kite.position.y=5+Math.sin(o.phase*1.3+i)*2;o.kite.position.z=-8-i*2+Math.cos(o.phase*.4)*2;o.kite.rotation.z=Math.sin(o.phase)*.2});
+  camera.position.x=THREE.MathUtils.lerp(camera.position.x,player.position.x*.35,.035);
+  camera.position.z=THREE.MathUtils.lerp(camera.position.z,player.position.z+16,.035);
+  camera.position.y=THREE.MathUtils.lerp(camera.position.y,8,.04);
+  camera.lookAt(player.position.x,3.2,player.position.z-5);
+  setLine();
+  if(online&&socket&&t-lastSend>70){socket.emit('move',{x:kite.position.x,y:kite.position.y,z:kite.position.z,rot:kite.rotation.z});lastSend=t}
+ }
+ renderer.render(scene,camera);
 }
-
-function initThree() {
-  const canvas = document.getElementById('game-canvas');
-  scene = new THREE.Scene();
-  scene.background = new THREE.Color(0x74b9ff);
-  scene.fog = new THREE.FogExp2(0x8ecae6, 0.0022);
-
-  camera = new THREE.PerspectiveCamera(62, window.innerWidth / window.innerHeight, 0.5, 600);
-  camera.position.set(0, 9.5, 11);
-
-  renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
-  renderer.setSize(window.innerWidth, window.innerHeight);
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
-  renderer.shadowMap.enabled = true;
-
-  // Iluminação Solar Realista
-  const hemiLight = new THREE.HemisphereLight(0xdff9fb, 0x576574, 0.85);
-  scene.add(hemiLight);
-
-  const dirLight = new THREE.DirectionalLight(0xfff5e4, 1.1);
-  dirLight.position.set(80, 140, 60);
-  dirLight.castShadow = true;
-  dirLight.shadow.mapSize.width = 1024;
-  dirLight.shadow.mapSize.height = 1024;
-  scene.add(dirLight);
-
-  buildNeighborhood();
-  buildPlayerKite();
-  setupCameraControls();
-
-  window.addEventListener('resize', () => {
-    camera.aspect = window.innerWidth / window.innerHeight;
-    camera.updateProjectionMatrix();
-    renderer.setSize(window.innerWidth, window.innerHeight);
-  });
-}
-
-// ==========================================
-// 2. CONSTRUÇÃO DO BAIRRO REALISTA (LAJES, POSTES, FIOS, CAIXAS D'ÁGUA)
-// ==========================================
-function buildNeighborhood() {
-  const asphaltTex = createProceduralTexture('asphalt');
-  asphaltTex.repeat.set(24, 24);
-  const groundMat = new THREE.MeshStandardMaterial({ map: asphaltTex, roughness: 0.9 });
-  const ground = new THREE.Mesh(new THREE.PlaneGeometry(500, 500), groundMat);
-  ground.rotation.x = -Math.PI / 2;
-  ground.receiveShadow = true;
-  scene.add(ground);
-
-  const brickTex = createProceduralTexture('brick');
-  const plasterTex = createProceduralTexture('plaster');
-
-  const waterTankMat = new THREE.MeshStandardMaterial({ color: 0x0984e3, roughness: 0.4 });
-  const concreteMat = new THREE.MeshStandardMaterial({ color: 0x95a5a6, roughness: 0.85 });
-  const poleMat = new THREE.MeshStandardMaterial({ color: 0x636e72, roughness: 0.9 });
-  const wireMat = new THREE.LineBasicMaterial({ color: 0x1e272e });
-
-  // Laje Principal do Jogador (Centro 0, 0, 0)
-  const mainHouse = new THREE.Mesh(
-    new THREE.BoxGeometry(14, 5.2, 14),
-    new THREE.MeshStandardMaterial({ map: brickTex })
-  );
-  mainHouse.position.set(0, 2.6, 0);
-  mainHouse.castShadow = true;
-  mainHouse.receiveShadow = true;
-  scene.add(mainHouse);
-
-  // Mureta da laje
-  const wallGeo = new THREE.BoxGeometry(14, 0.9, 0.4);
-  const frontWall = new THREE.Mesh(wallGeo, concreteMat);
-  frontWall.position.set(0, 5.65, -6.8);
-  scene.add(frontWall);
-
-  // Quarteirões ao redor
-  const blockCoords = [];
-  for (let gx = -3; gx <= 3; gx++) {
-    for (let gz = -4; gz <= 2; gz++) {
-      if (gx === 0 && gz === 0) continue;
-      blockCoords.push({ x: gx * 34, z: gz * 34 });
-    }
-  }
-
-  blockCoords.forEach((b) => {
-    // 2 a 3 casas por quarteirão
-    for (let i = 0; i < 2; i++) {
-      const w = 9 + Math.random() * 6;
-      const h = 4 + Math.random() * 7;
-      const d = 9 + Math.random() * 6;
-      const ox = b.x + (i === 0 ? -6 : 6);
-      const oz = b.z + (Math.random() * 6 - 3);
-
-      const mat = new THREE.MeshStandardMaterial({
-        map: Math.random() > 0.45 ? plasterTex : brickTex,
-        color: new THREE.Color().setHSL(Math.random(), 0.25, 0.75)
-      });
-
-      const house = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
-      house.position.set(ox, h / 2, oz);
-      house.castShadow = true;
-      house.receiveShadow = true;
-      scene.add(house);
-
-      // Laje superior
-      const slab = new THREE.Mesh(new THREE.BoxGeometry(w + 0.6, 0.3, d + 0.6), concreteMat);
-      slab.position.set(ox, h + 0.15, oz);
-      scene.add(slab);
-
-      // Caixa d'água azul típica
-      if (Math.random() > 0.35) {
-        const tank = new THREE.Mesh(new THREE.CylinderGeometry(1.1, 0.9, 1.5, 12), waterTankMat);
-        tank.position.set(ox + w * 0.25, h + 1.0, oz - d * 0.2);
-        scene.add(tank);
-      }
-    }
-  });
-
-  // Postes e Fios Elétricos nas ruas
-  const polePositions = [];
-  for (let x = -85; x <= 85; x += 34) {
-    for (let z = -119; z <= 51; z += 34) {
-      const px = x + 17;
-      const pz = z + 17;
-      const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.3, 11, 8), poleMat);
-      pole.position.set(px, 5.5, pz);
-      scene.add(pole);
-
-      const crossArm = new THREE.Mesh(new THREE.BoxGeometry(2.4, 0.2, 0.2), poleMat);
-      crossArm.position.set(px, 10.6, pz);
-      scene.add(crossArm);
-
-      polePositions.push(new THREE.Vector3(px, 10.5, pz));
-    }
-  }
-
-  // Conectar postes próximos com fios
-  for (let i = 0; i < polePositions.length; i++) {
-    for (let j = i + 1; j < polePositions.length; j++) {
-      const p1 = polePositions[i];
-      const p2 = polePositions[j];
-      const dist = p1.distanceTo(p2);
-      if (dist < 36) {
-        const mid = p1.clone().add(p2).multiplyScalar(0.5);
-        mid.y -= 1.2; // Barriga do fio
-        const curve = new THREE.QuadraticBezierCurve3(p1, mid, p2);
-        const points = curve.getPoints(10);
-        const wireGeo = new THREE.BufferGeometry().setFromPoints(points);
-        scene.add(new THREE.Line(wireGeo, wireMat));
-        powerLines.push({ a: p1, b: p2 });
-      }
-    }
-  }
-}
-
-// ==========================================
-// 3. MODELO 3D DA PIPA + RABIOLA + LINHA
-// ==========================================
-function createKiteMesh(colorHex) {
-  const group = new THREE.Group();
-
-  // Geometria estilo Raia / Pipa tradicional
-  const shape = new THREE.Shape();
-  shape.moveTo(0, 1.3);     // Bico superior
-  shape.lineTo(0.95, 0.2);  // Asa direita
-  shape.lineTo(0, -1.2);    // Rabo inferior
-  shape.lineTo(-0.95, 0.2); // Asa esquerda
-  shape.closePath();
-
-  const geo = new THREE.ShapeGeometry(shape);
-  const mat = new THREE.MeshStandardMaterial({
-    color: colorHex,
-    side: THREE.DoubleSide,
-    roughness: 0.4
-  });
-  const body = new THREE.Mesh(geo, mat);
-  group.add(body);
-
-  // Varetas de bambu
-  const stickMat = new THREE.MeshBasicMaterial({ color: 0x5d4037 });
-  const vStick = new THREE.Mesh(new THREE.BoxGeometry(0.05, 2.45, 0.04), stickMat);
-  vStick.position.z = 0.02;
-  group.add(vStick);
-
-  const hStick = new THREE.Mesh(new THREE.BoxGeometry(1.88, 0.05, 0.04), stickMat);
-  hStick.position.set(0, 0.2, 0.02);
-  group.add(hStick);
-
-  return group;
-}
-
-function buildPlayerKite() {
-  myKite.mesh = createKiteMesh(myColor);
-  scene.add(myKite.mesh);
-
-  // Rabiola (8 fitinhas)
-  const ribbonGeo = new THREE.BoxGeometry(0.28, 0.08, 0.02);
-  const ribbonMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
-  for (let i = 0; i < 8; i++) {
-    const seg = new THREE.Mesh(ribbonGeo, ribbonMat);
-    scene.add(seg);
-    myKite.tailMeshes.push(seg);
-    myKite.tailPoints.push(myKite.pos.clone().add(new THREE.Vector3(0, -i * 0.5, 0)));
-  }
-
-  // Linha entre a mão na laje e a pipa
-  const lineGeo = new THREE.BufferGeometry().setFromPoints([playerHand, myKite.pos]);
-  const lineMat = new THREE.LineBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.85 });
-  myKite.lineMesh = new THREE.Line(lineGeo, lineMat);
-  scene.add(myKite.lineMesh);
-}
-
-function respawnMyKite() {
-  myKite.cut = false;
-  myKite.pos.set(0, 24, -28);
-  myKite.vel.set(0, 0, 0);
-  myKite.yaw = 0;
-  myKite.roll = 0;
-  myKite.lineLength = 50;
-
-  scene.remove(myKite.mesh);
-  myKite.mesh = createKiteMesh(myColor);
-  scene.add(myKite.mesh);
-  myKite.lineMesh.visible = true;
-
-  document.getElementById('btn-respawn').classList.add('hidden');
-  document.getElementById('alert-banner').classList.add('hidden');
-
-  if (mode === 'online' && socket) {
-    socket.emit('respawn', { color: myColor, lineType: myLineType });
-  }
-}
-
-// ==========================================
-// 4. BOTS OFFLINE & MULTIPLAYER ONLINE
-// ==========================================
-function spawnBots(count = 7) {
-  const botColors = ['#ff9f43', '#ee5253', '#0abde3', '#10ac84', '#f368e0', '#ffdd59'];
-  for (let i = 0; i < count; i++) {
-    const color = botColors[i % botColors.length];
-    const mesh = createKiteMesh(color);
-    const anchor = new THREE.Vector3(
-      (Math.random() - 0.5) * 110,
-      6,
-      -20 - Math.random() * 90
-    );
-    const pos = anchor.clone().add(new THREE.Vector3(0, 22 + Math.random() * 18, -15));
-    const lineGeo = new THREE.BufferGeometry().setFromPoints([anchor, pos]);
-    const lineMesh = new THREE.Line(
-      lineGeo,
-      new THREE.LineBasicMaterial({ color: 0xdddddd, transparent: true, opacity: 0.6 })
-    );
-
-    scene.add(mesh);
-    scene.add(lineMesh);
-
-    bots.push({
-      id: 'bot_' + i,
-      name: 'Bot_' + (i + 1),
-      mesh,
-      lineMesh,
-      anchor,
-      pos,
-      phase: Math.random() * Math.PI * 2,
-      speed: 0.6 + Math.random() * 0.7,
-      pulling: false,
-      cut: false,
-      linePower: 1.2 + Math.random() * 0.8
-    });
-  }
-}
-
-function setupOnline() {
-  socket = io();
-  socket.emit('join', {
-    name: myName,
-    color: myColor,
-    lineType: myLineType,
-    playerPos: { x: playerHand.x, y: playerHand.y, z: playerHand.z },
-    kitePos: { x: myKite.pos.x, y: myKite.pos.y, z: myKite.pos.z }
-  });
-
-  socket.on('init_players', (allPlayers) => {
-    Object.values(allPlayers).forEach((p) => {
-      if (p.id !== socket.id) addRemotePlayer(p);
-    });
-  });
-
-  socket.on('player_joined', (p) => {
-    if (p.id !== socket.id) {
-      addRemotePlayer(p);
-      addFeed(`🌐 ${p.name} subiu na laje!`);
-    }
-  });
-
-  socket.on('player_moved', (data) => {
-    const rp = remotePlayers[data.id];
-    if (!rp) return;
-    rp.targetPos.set(data.kitePos.x, data.kitePos.y, data.kitePos.z);
-    rp.targetRot.set(data.kiteRot.x, data.kiteRot.y, data.kiteRot.z);
-    rp.pulling = data.pulling;
-  });
-
-  socket.on('player_cut', ({ victimId, attackerName, victimName }) => {
-    addFeed(`✂️ ${attackerName} cortou ${victimName}!`);
-    if (victimId === socket.id) {
-      triggerMyKiteCut(`Você foi cortado por ${attackerName}!`);
-    } else if (remotePlayers[victimId]) {
-      remotePlayers[victimId].cut = true;
-      remotePlayers[victimId].lineMesh.visible = false;
-    }
-  });
-
-  socket.on('player_respawned', (p) => {
-    if (remotePlayers[p.id]) {
-      remotePlayers[p.id].cut = false;
-      remotePlayers[p.id].lineMesh.visible = true;
-    }
-  });
-
-  socket.on('player_left', (id) => {
-    if (remotePlayers[id]) {
-      scene.remove(remotePlayers[id].mesh);
-      scene.remove(remotePlayers[id].lineMesh);
-      delete remotePlayers[id];
-    }
-  });
-}
-
-function addRemotePlayer(p) {
-  if (remotePlayers[p.id]) return;
-  const mesh = createKiteMesh(p.color);
-  const anchor = new THREE.Vector3(p.playerPos.x, p.playerPos.y, p.playerPos.z);
-  const pos = new THREE.Vector3(p.kitePos.x, p.kitePos.y, p.kitePos.z);
-  const lineGeo = new THREE.BufferGeometry().setFromPoints([anchor, pos]);
-  const lineMesh = new THREE.Line(
-    lineGeo,
-    new THREE.LineBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.75 })
-  );
-
-  scene.add(mesh);
-  scene.add(lineMesh);
-
-  remotePlayers[p.id] = {
-    id: p.id,
-    name: p.name,
-    mesh,
-    lineMesh,
-    anchor,
-    targetPos: pos.clone(),
-    targetRot: new THREE.Vector3(),
-    pulling: false,
-    cut: p.cut || false,
-    linePower: LINE_POWER[p.lineType] || 1.3
-  };
-}
-
-// ==========================================
-// 5. FÍSICA DA PIPA & DETECÇÃO DE RELO (CORTE)
-// ==========================================
-function segmentDistance(p1, q1, p2, q2) {
-  let minD = Infinity;
-  for (let i = 0.15; i <= 0.95; i += 0.1) {
-    const a = new THREE.Vector3().lerpVectors(p1, q1, i);
-    for (let j = 0.15; j <= 0.95; j += 0.1) {
-      const b = new THREE.Vector3().lerpVectors(p2, q2, j);
-      const d = a.distanceToSquared(b);
-      if (d < minD) minD = d;
-    }
-  }
-  return Math.sqrt(minD);
-}
-
-function triggerMyKiteCut(reason) {
-  if (myKite.cut) return;
-  myKite.cut = true;
-  myKite.lineMesh.visible = false;
-  const banner = document.getElementById('alert-banner');
-  banner.textContent = `✂️ AVOOU! ${reason}`;
-  banner.classList.remove('hidden');
-  document.getElementById('btn-respawn').classList.remove('hidden');
-}
-
-function addFeed(text) {
-  const feed = document.getElementById('kill-feed');
-  const item = document.createElement('div');
-  item.className = 'feed-item';
-  item.textContent = text;
-  feed.prepend(item);
-  setTimeout(() => item.remove(), 5000);
-}
-
-function updatePhysics(dt, time) {
-  const wind = new THREE.Vector3(Math.sin(time * 0.4) * 2.5, 4.5, -9.0);
-
-  if (myKite.cut) {
-    myKite.pos.addScaledVector(wind, dt * 0.7);
-    myKite.pos.y -= 1.8 * dt;
-    myKite.mesh.rotation.z += 2.5 * dt;
-    myKite.mesh.rotation.x += 1.2 * dt;
-    myKite.mesh.position.copy(myKite.pos);
-    updateTail(dt);
-    return;
-  }
-
-  const turnSpeed = 2.4;
-  if (keys.left) myKite.yaw += turnSpeed * dt;
-  if (keys.right) myKite.yaw -= turnSpeed * dt;
-
-  myKite.pulling = keys.pull;
-
-  if (keys.pull) {
-    myKite.lineLength = Math.max(18, myKite.lineLength - 14 * dt);
-    const climbDir = new THREE.Vector3(-Math.sin(myKite.yaw), 0.85, -Math.cos(myKite.yaw)).normalize();
-    myKite.vel.lerp(climbDir.multiplyScalar(22), 5 * dt);
-  } else if (keys.release) {
-    myKite.lineLength = Math.min(180, myKite.lineLength + 22 * dt);
-    const diveDir = new THREE.Vector3(-Math.sin(myKite.yaw) * 1.4, -0.5, -Math.cos(myKite.yaw)).normalize();
-    myKite.vel.lerp(diveDir.multiplyScalar(18), 4 * dt);
-  } else {
-    myKite.vel.lerp(wind, 2.5 * dt);
-  }
-
-  myKite.pos.addScaledVector(myKite.vel, dt);
-
-  const offset = myKite.pos.clone().sub(playerHand);
-  if (offset.length() > myKite.lineLength) {
-    offset.setLength(myKite.lineLength);
-    myKite.pos.copy(playerHand).add(offset);
-  }
-
-  if (myKite.pos.y < 6.5) {
-    myKite.pos.y = 6.5;
-  }
-
-  myKite.mesh.position.copy(myKite.pos);
-  myKite.mesh.rotation.set(
-    myKite.pulling ? -0.45 : -0.2,
-    myKite.yaw,
-    (keys.left ? 0.45 : keys.right ? -0.45 : Math.sin(time * 3) * 0.08)
-  );
-
-  myKite.lineMesh.geometry.setFromPoints([playerHand, myKite.pos]);
-  document.getElementById('tension-display').textContent = `Linha: ${Math.round(offset.length())}m`;
-
-  updateTail(dt);
-  checkCollisions();
-}
-
-function updateTail(dt) {
-  let prev = myKite.pos.clone().add(new THREE.Vector3(0, -1.1, 0));
-  for (let i = 0; i < myKite.tailPoints.length; i++) {
-    const pt = myKite.tailPoints[i];
-    pt.y -= 4.5 * dt;
-    pt.z -= 3.5 * dt;
-    const diff = pt.clone().sub(prev);
-    if (diff.length() > 0.55) {
-      diff.setLength(0.55);
-      pt.copy(prev).add(diff);
-    }
-    myKite.tailMeshes[i].position.copy(pt);
-    myKite.tailMeshes[i].rotation.z = Math.sin(performance.now() * 0.01 + i) * 0.5;
-    prev = pt;
-  }
-}
-
-function checkCollisions() {
-  const myPower = (LINE_POWER[myLineType] || 1.2) * (myKite.pulling ? 1.45 : 0.85);
-
-  for (const wire of powerLines) {
-    const d = segmentDistance(playerHand, myKite.pos, wire.a, wire.b);
-    if (d < 0.75) {
-      triggerMyKiteCut('Enroscou no fio de alta tensão!');
-      return;
-    }
-  }
-
-  if (mode === 'offline') {
-    for (const bot of bots) {
-      if (bot.cut) continue;
-      const dist = segmentDistance(playerHand, myKite.pos, bot.anchor, bot.pos);
-      if (dist < 1.1) {
-        const botPower = bot.linePower * (bot.pulling ? 1.3 : 0.9);
-        if (myPower >= botPower) {
-          bot.cut = true;
-          bot.lineMesh.visible = false;
-          score++;
-          document.getElementById('score-display').textContent = `Cortes: ${score}`;
-          addFeed(`✂️ Você cortou ${bot.name}!`);
-        } else {
-          triggerMyKiteCut(`${bot.name} te cortou no relo!`);
-          return;
-        }
-      }
-    }
-  }
-
-  if (mode === 'online' && socket) {
-    for (const id in remotePlayers) {
-      const rp = remotePlayers[id];
-      if (rp.cut) continue;
-      const dist = segmentDistance(playerHand, myKite.pos, rp.anchor, rp.targetPos);
-      if (dist < 1.15) {
-        const enemyPower = rp.linePower * (rp.pulling ? 1.4 : 0.85);
-        if (myPower > enemyPower) {
-          rp.cut = true;
-          rp.lineMesh.visible = false;
-          score++;
-          document.getElementById('score-display').textContent = `Cortes: ${score}`;
-          socket.emit('kite_cut', rp.id);
-        }
-      }
-    }
-  }
-}
-
-function updateBotsAndRemotes(dt, time) {
-  bots.forEach((bot) => {
-    if (bot.cut) {
-      bot.pos.y -= 1.6 * dt;
-      bot.pos.z -= 4.0 * dt;
-      bot.mesh.rotation.z += 2.2 * dt;
-      bot.mesh.position.copy(bot.pos);
-      if (bot.pos.y < 5) {
-        bot.cut = false;
-        bot.lineMesh.visible = true;
-        bot.pos.copy(bot.anchor).add(new THREE.Vector3(0, 26, -18));
-        bot.mesh.rotation.set(-0.25, 0, 0);
-      }
-      return;
-    }
-
-    bot.phase += bot.speed * dt;
-    bot.pulling = Math.sin(bot.phase * 2) > 0.3;
-    bot.pos.x = bot.anchor.x + Math.sin(bot.phase) * 16;
-    bot.pos.y = bot.anchor.y + 24 + Math.cos(bot.phase * 1.3) * 8;
-    bot.pos.z = bot.anchor.z - 22 + Math.sin(bot.phase * 0.7) * 10;
-
-    bot.mesh.position.copy(bot.pos);
-    bot.mesh.rotation.z = Math.cos(bot.phase) * 0.35;
-    bot.lineMesh.geometry.setFromPoints([bot.anchor, bot.pos]);
-  });
-
-  for (const id in remotePlayers) {
-    const rp = remotePlayers[id];
-    rp.mesh.position.lerp(rp.targetPos, 10 * dt);
-    rp.mesh.rotation.set(rp.targetRot.x, rp.targetRot.y, rp.targetRot.z);
-    rp.lineMesh.geometry.setFromPoints([rp.anchor, rp.mesh.position]);
-  }
-}
-
-// ==========================================
-// 6. CÂMERA & CONTROLES
-// ==========================================
-let camYaw = 0;
-let camPitch = 0.28;
-let isDragging = false;
-let prevMouse = { x: 0, y: 0 };
-
-function setupCameraControls() {
-  window.addEventListener('mousedown', (e) => {
-    isDragging = true;
-    prevMouse = { x: e.clientX, y: e.clientY };
-  });
-  window.addEventListener('mouseup', () => (isDragging = false));
-  window.addEventListener('mousemove', (e) => {
-    if (!isDragging) return;
-    camYaw -= (e.clientX - prevMouse.x) * 0.005;
-    camPitch = Math.max(-0.2, Math.min(1.1, camPitch + (e.clientY - prevMouse.y) * 0.005));
-    prevMouse = { x: e.clientX, y: e.clientY };
-  });
-
-  window.addEventListener('keydown', (e) => {
-    if (e.code === 'KeyA' || e.code === 'ArrowLeft') keys.left = true;
-    if (e.code === 'KeyD' || e.code === 'ArrowRight') keys.right = true;
-    if (e.code === 'KeyW' || e.code === 'ArrowUp') keys.pull = true;
-    if (e.code === 'KeyS' || e.code === 'ArrowDown') keys.release = true;
-  });
-
-  window.addEventListener('keyup', (e) => {
-    if (e.code === 'KeyA' || e.code === 'ArrowLeft') keys.left = false;
-    if (e.code === 'KeyD' || e.code === 'ArrowRight') keys.right = false;
-    if (e.code === 'KeyW' || e.code === 'ArrowUp') keys.pull = false;
-    if (e.code === 'KeyS' || e.code === 'ArrowDown') keys.release = false;
-  });
-
-  const bindTouch = (id, key) => {
-    const el = document.getElementById(id);
-    el.addEventListener('pointerdown', (e) => { e.preventDefault(); keys[key] = true; });
-    el.addEventListener('pointerup', (e) => { e.preventDefault(); keys[key] = false; });
-    el.addEventListener('pointerleave', () => { keys[key] = false; });
-  };
-  bindTouch('m-left', 'left');
-  bindTouch('m-right', 'right');
-  bindTouch('m-pull', 'pull');
-  bindTouch('m-release', 'release');
-}
-
-function updateCamera() {
-  const lookTarget = myKite.pos.clone().lerp(playerHand, 0.35);
-  camera.position.set(
-    playerHand.x + Math.sin(camYaw) * 6,
-    playerHand.y + 1.8,
-    playerHand.z + Math.cos(camYaw) * 6
-  );
-  lookTarget.y += camPitch * 12;
-  camera.lookAt(lookTarget);
-}
-
-// ==========================================
-// 7. LOOP PRINCIPAL & UI
-// ==========================================
-let lastTime = performance.now();
-let netTimer = 0;
-
-function animate(now) {
-  requestAnimationFrame(animate);
-  const dt = Math.min((now - lastTime) / 1000, 0.05);
-  lastTime = now;
-  const time = now * 0.001;
-
-  updatePhysics(dt, time);
-  updateBotsAndRemotes(dt, time);
-  updateCamera();
-
-  if (mode === 'online' && socket) {
-    netTimer += dt;
-    if (netTimer >= 0.05) {
-      netTimer = 0;
-      socket.emit('update', {
-        kitePos: { x: myKite.pos.x, y: myKite.pos.y, z: myKite.pos.z },
-        kiteRot: { x: myKite.mesh.rotation.x, y: myKite.mesh.rotation.y, z: myKite.mesh.rotation.z },
-        pulling: myKite.pulling
-      });
-    }
-  }
-
-  renderer.render(scene, camera);
-}
-
-function startGame(selectedMode) {
-  mode = selectedMode;
-  myName = document.getElementById('player-name').value.trim() || 'Pipeiro';
-  myColor = document.getElementById('kite-color').value;
-  myLineType = document.getElementById('line-type').value;
-
-  document.getElementById('menu-overlay').classList.add('hidden');
-  document.getElementById('hud').classList.remove('hidden');
-
-  const badge = document.getElementById('mode-badge');
-  badge.textContent = mode.toUpperCase();
-  if (mode === 'online') badge.classList.add('online');
-
-  initThree();
-
-  if (mode === 'offline') {
-    spawnBots(8);
-  } else {
-    setupOnline();
-  }
-
-  requestAnimationFrame(animate);
-}
-
-document.getElementById('btn-offline').addEventListener('click', () => startGame('offline'));
-document.getElementById('btn-online').addEventListener('click', () => startGame('online'));
-document.getElementById('btn-respawn').addEventListener('click', respawnMyKite);
+requestAnimationFrame(animate);
+addEventListener('resize',()=>{
+ camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();
+ renderer.setSize(innerWidth,innerHeight);renderer.setPixelRatio(Math.min(devicePixelRatio,1.65));
+});
