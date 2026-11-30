@@ -39,3 +39,9 @@ Não precisa configurar PostgreSQL nesta versão.
 
 ## Observação
 Esta atualização é principalmente gráfica. A mecânica de corte online continua sendo a validação simplificada por distância da versão anterior; não representa ainda um sistema competitivo completo com colisão física de linhas, salas privadas ou ranking persistente.
+
+
+## Atualização visual V4
+- Texturas procedurais leves para asfalto, concreto, gramado, reboco e telhas.
+- Câmera mais afastada e enquadramento reposicionado para mostrar melhor a rua.
+- Personagem começa na rua, evitando que a fachada da casa ocupe o primeiro plano.

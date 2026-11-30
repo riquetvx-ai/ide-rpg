@@ -6,7 +6,7 @@ scene.background = new THREE.Color(0x8fc8e8);
 scene.fog = new THREE.Fog(0x9bc9df, 55, 155);
 
 const camera = new THREE.PerspectiveCamera(58, innerWidth / innerHeight, .1, 240);
-camera.position.set(0, 8, 18);
+camera.position.set(0, 10, 29);
 
 const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
 renderer.setPixelRatio(Math.min(devicePixelRatio, 1.65));
@@ -33,6 +33,39 @@ function mat(color, roughness=.88, metalness=0) {
   const key = `${color}-${roughness}-${metalness}`;
   return mats[key] || (mats[key] = new THREE.MeshStandardMaterial({ color, roughness, metalness }));
 }
+
+// Texturas procedurais leves: reboco, asfalto, concreto e telhas.
+function surfaceTexture(kind, base, accent, seed=1) {
+  const canvas=document.createElement('canvas'); canvas.width=256; canvas.height=256;
+  const ctx=canvas.getContext('2d'); ctx.fillStyle=base; ctx.fillRect(0,0,256,256);
+  let n=seed;
+  const rand=()=>{n=(n*1664525+1013904223)>>>0;return n/4294967296};
+  if(kind==='asphalt' || kind==='wall' || kind==='concrete'){
+    for(let i=0;i<2600;i++){
+      const a=.025+rand()*.12; ctx.fillStyle=`rgba(20,20,20,${a})`;
+      const x=rand()*256,y=rand()*256,r=kind==='asphalt'?1+rand()*2:1+rand()*1.4;
+      ctx.fillRect(x,y,r,r);
+    }
+    if(kind==='wall'){
+      ctx.strokeStyle='rgba(255,255,255,.12)';ctx.lineWidth=2;
+      for(let y=18;y<256;y+=42){ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(256,y);ctx.stroke();}
+    }
+  }
+  if(kind==='roof'){
+    ctx.strokeStyle=accent;ctx.lineWidth=5;
+    for(let y=0;y<280;y+=22){ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(256,y);ctx.stroke();}
+    ctx.strokeStyle='rgba(35,20,15,.28)';ctx.lineWidth=2;
+    for(let y=0;y<280;y+=22)for(let x=(y%44?0:12);x<256;x+=24){ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x,y+22);ctx.stroke();}
+  }
+  const tex=new THREE.CanvasTexture(canvas);tex.colorSpace=THREE.SRGBColorSpace;
+  tex.wrapS=tex.wrapT=THREE.RepeatWrapping;tex.anisotropy=4;return tex;
+}
+const asphaltMat=new THREE.MeshStandardMaterial({map:surfaceTexture('asphalt','#34383a','#555'),roughness:1});
+const grassMat=new THREE.MeshStandardMaterial({map:surfaceTexture('concrete','#71865a','#87956a'),roughness:1});
+const concreteMat=new THREE.MeshStandardMaterial({map:surfaceTexture('concrete','#b7b2a4','#d0c9b8'),roughness:1});
+const wallMats=['#c68f6a','#d9c49b','#b9c4b3','#c47f72','#d7d0b8','#9eafad','#d2a66f','#aeb6c9'].map((c,i)=>new THREE.MeshStandardMaterial({map:surfaceTexture('wall',c,'#fff',i+4),roughness:.96}));
+const roofMats=['#754b3b','#8b5541','#5e5550','#9a674b'].map((c,i)=>new THREE.MeshStandardMaterial({map:surfaceTexture('roof',c,'rgba(40,20,10,.25)',i+11),roughness:1}));
+function texturedBox(w,h,d,material,x,y,z){return mesh(new THREE.BoxGeometry(w,h,d),material,x,y,z,true);}
 function mesh(geo, material, x=0, y=0, z=0, cast=true) {
   const m = new THREE.Mesh(geo, material);
   m.position.set(x,y,z); m.castShadow=cast; m.receiveShadow=true; scene.add(m); return m;
@@ -45,10 +78,10 @@ function cylinder(rt,rb,h,color,x,y,z,segments=8) {
 }
 
 // Terreno, rua, sarjetas e calçadas
-mesh(new THREE.PlaneGeometry(240,240), mat(0x71865a), 0,-1.28,0,false).rotation.x=-Math.PI/2;
-box(220,.12,13,0x343b40,0,-1.16,-13,{roughness:1});
-box(220,.18,2.2,0xb7b5a8,0,-1.08,-20.55);
-box(220,.18,2.2,0xb7b5a8,0,-1.08,-5.45);
+const groundMesh=mesh(new THREE.PlaneGeometry(240,240), grassMat, 0,-1.28,0,false); groundMesh.rotation.x=-Math.PI/2; groundMesh.material.map.repeat.set(18,18);
+texturedBox(220,.12,13,asphaltMat,0,-1.16,-13);
+texturedBox(220,.18,2.2,concreteMat,0,-1.08,-20.55);
+texturedBox(220,.18,2.2,concreteMat,0,-1.08,-5.45);
 box(220,.09,.18,0xd7d0bd,0,-.98,-19.35);
 box(220,.09,.18,0xd7d0bd,0,-.98,-6.65);
 for(let x=-105;x<110;x+=8) box(3.2,.025,.12,0xc9c3a8,x,-1.08,-13);
@@ -71,10 +104,10 @@ const roofColors=[0x754b3b,0x8b5541,0x5e5550,0x9a674b];
 function makeHouse(x,z,i,frontSign=1){
  const w=5.3+(i%3)*.55, d=5.2+(i%2)*.5, h=3.1+(i%4)*.22;
  const c=houseColors[i%houseColors.length];
- box(w,h,d,c,x,h/2-1.25,z);
+ texturedBox(w,h,d,wallMats[i%wallMats.length],x,h/2-1.25,z);
  // platibanda / telhado de telha
  box(w+.25,.22,d+.22,0xeee3d0,x,h-1.2,z);
- const roof=mesh(new THREE.ConeGeometry(w*.79,1.45,4),mat(roofColors[i%4]),x,h-.38,z);
+ const roof=mesh(new THREE.ConeGeometry(w*.79,1.45,4),roofMats[i%4],x,h-.38,z);
  roof.rotation.y=Math.PI/4;
  // faixa de pintura e rodapé
  box(w,.32,d+.08,0xeee1c9,x,-.88,z);
@@ -106,7 +139,7 @@ function makeHouse(x,z,i,frontSign=1){
 for(let i=0;i<11;i++){
  const x=-46+i*9.2;
  makeHouse(x,-29,i,1);
- makeHouse(x,3,i+4,-1);
+ makeHouse(x,15,i+4,-1);
 }
 // Ruas laterais / vielas
 for(const x of [-52,52]) {
@@ -215,7 +248,7 @@ function makePerson(color=0x355c72){
  }
  g.traverse(o=>{if(o.isMesh)o.castShadow=true});return g;
 }
-const player=makePerson();scene.add(player);player.position.set(0,-1.15,5);
+const player=makePerson();scene.add(player);player.position.set(0,-1.15,-10);
 const kite=makeKite(0xe65c3b);scene.add(kite);
 const lineMat=new THREE.LineBasicMaterial({color:0xf7f0dd});
 let tether;
@@ -307,9 +340,9 @@ function animate(t){
   kite.userData.bows.forEach((b,i)=>{b.position.x=Math.sin(t*.004+i)*.1});
   bots.forEach((o,i)=>{if(!o.alive||online)return;o.phase+=dt;o.kite.position.x=Math.sin(o.phase*.65+i)*8;o.kite.position.y=5+Math.sin(o.phase*1.3+i)*2;o.kite.position.z=-8-i*2+Math.cos(o.phase*.4)*2;o.kite.rotation.z=Math.sin(o.phase)*.2});
   camera.position.x=THREE.MathUtils.lerp(camera.position.x,player.position.x*.35,.035);
-  camera.position.z=THREE.MathUtils.lerp(camera.position.z,player.position.z+16,.035);
-  camera.position.y=THREE.MathUtils.lerp(camera.position.y,8,.04);
-  camera.lookAt(player.position.x,3.2,player.position.z-5);
+  camera.position.z=THREE.MathUtils.lerp(camera.position.z,player.position.z+23,.035);
+  camera.position.y=THREE.MathUtils.lerp(camera.position.y,10,.04);
+  camera.lookAt(player.position.x,2.5,player.position.z-9);
   setLine();
   if(online&&socket&&t-lastSend>70){socket.emit('move',{x:kite.position.x,y:kite.position.y,z:kite.position.z,rot:kite.rotation.z});lastSend=t}
  }

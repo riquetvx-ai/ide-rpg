@@ -1,8 +1,8 @@
 {
   "name": "guerra-de-pipas",
-  "version": "3.0.0",
+  "version": "4.0.0",
   "private": true,
-  "description": "Guerra de Pipas 3D - bairros brasileiros realistas estilizados",
+  "description": "Guerra de Pipas 3D - bairros brasileiros com texturas e cenário ampliado",
   "main": "server.js",
   "scripts": {
     "start": "node server.js"
