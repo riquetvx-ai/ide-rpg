@@ -103,39 +103,59 @@ const houseColors=[0xc68f6a,0xd9c49b,0xb9c4b3,0xc47f72,0xd7d0b8,0x9eafad,0xd2a66
 const roofColors=[0x754b3b,0x8b5541,0x5e5550,0x9a674b];
 function makeHouse(x,z,i,frontSign=1){
  const w=5.3+(i%3)*.55, d=5.2+(i%2)*.5, h=3.1+(i%4)*.22;
- const c=houseColors[i%houseColors.length];
- texturedBox(w,h,d,wallMats[i%wallMats.length],x,h/2-1.25,z);
- // platibanda / telhado de telha
- box(w+.25,.22,d+.22,0xeee3d0,x,h-1.2,z);
- const roof=mesh(new THREE.ConeGeometry(w*.79,1.45,4),roofMats[i%4],x,h-.38,z);
- roof.rotation.y=Math.PI/4;
- // faixa de pintura e rodapé
- box(w,.32,d+.08,0xeee1c9,x,-.88,z);
  const front=z+frontSign*(d/2+.055);
- // porta e janelas
- box(1.05,2.15,.13,0x594332,x-.95,-.05,front);
- box(.14,2.15,.16,0x3b3028,x-.95, -.05,front+.075);
- for(const wx of [x+.75,x+2.05]){
-   box(.98,.95,.12,0x344c54,wx,.48,front);
-   box(.86,.82,.035,0x8ec5d0,wx,.5,front+.08);
-   box(1.08,.12,.18,0xf1e8d6,wx,1.03,front+.08);
-   box(.1,1.02,.16,0xf1e8d6,wx,.48,front+.1);
-   box(1.05,.12,.18,0xf1e8d6,wx,-.04,front+.08);
+ // Corpo com rodapé, platibanda e reboco texturizado
+ texturedBox(w,h,d,wallMats[i%wallMats.length],x,h/2-1.25,z);
+ box(w+.16,.24,d+.16,0xe6ddca,x,h-1.2,z);
+ box(w,.28,d+.08,0xb9aa92,x,-.88,z);
+ // Telhado de duas águas: duas águas inclinadas, beiral e cumeeira
+ const roofMat=roofMats[i%roofMats.length];
+ const roofAngle=Math.atan2(1.25,d/2+.35), roofLen=Math.sqrt((d/2+.35)**2+1.25**2);
+ for(const side of [-1,1]){
+   const panel=new THREE.Mesh(new THREE.BoxGeometry(w+.85,.16,roofLen),roofMat);
+   panel.position.set(x,h+.10,z+side*(d/4+.16));
+   panel.rotation.x=side*roofAngle;panel.castShadow=true;panel.receiveShadow=true;scene.add(panel);
+   // Linhas das telhas no beiral
+   for(let k=0;k<Math.floor(w/.42);k++){
+     const tileLine=new THREE.Mesh(new THREE.BoxGeometry(.025,.025,roofLen-.08),mat(0x4b3329));
+     tileLine.position.set(x-w/2+.3+k*.42,h+.19,z+side*(d/4+.16));
+     tileLine.rotation.x=side*roofAngle;scene.add(tileLine);
+   }
  }
- // muro baixo e portão de garagem
- const wallZ=front+frontSign*.62;
- box(w+.8,1.25,.3,0xc9bba4,x,-.55,wallZ);
- box(2.65,1.55,.16,0x4d5558,x+1.05,-.35,wallZ+frontSign*.18);
- for(let k=0;k<9;k++) box(.055,1.45,.2,0x87908c,x-.17+k*.3,-.35,wallZ+frontSign*.28);
- // calçada individual
- box(w+1.5,.22,2.2,0xaaa79b,x,-1.03,front+frontSign*1.6);
- // caixa de correio
- box(.45,.42,.35,0x52615e,x-2.05,-.28,wallZ+frontSign*.3);
- // ar condicionado
- if(i%3===0) box(.85,.42,.48,0xe3e4df,x+2.15,1.65,front-frontSign*.15);
- // antena
+ box(w+.95,.16,.18,0x594337,x,h+1.34,z);
+ // Fachada voltada para a rua: porta, batente, maçaneta e janelas
+ const doorX=x-.98;
+ box(1.08,2.12,.16,0x59402e,doorX,-.05,front);
+ box(1.18,.12,.22,0xe8dfcf,doorX,1.04,front+.07);
+ cylinder(.045,.045,.055,0xc5a45d,doorX+.34,-.12,front+.12,8).rotation.x=Math.PI/2;
+ for(const wx of [x+.65,x+2.02]){
+   box(1.08,1.05,.15,0xe9e0d0,wx,.48,front);
+   box(.91,.86,.045,0x42616b,wx,.49,front+.09);
+   box(.82,.77,.025,0x8dbbc2,wx,.50,front+.12);
+   box(.07,.92,.07,0xece5d8,wx,.49,front+.15);
+   box(.98,.07,.08,0xece5d8,wx,.49,front+.15);
+   box(1.16,.10,.20,0xece5d8,wx,1.06,front+.08);
+   box(1.16,.10,.20,0xece5d8,wx,-.08,front+.08);
+ }
+ // Garagem com portão ripado e muro frontal
+ const wallZ=front+frontSign*.66;
+ box(w+.75,1.25,.32,0xc8bba5,x,-.55,wallZ);
+ box(2.8,1.48,.12,0x59615f,x+1.0,-.38,wallZ+frontSign*.19);
+ for(let k=0;k<13;k++) box(.045,1.4,.13,k%2?0x9ca39d:0x747e7a,x-.32+k*.22,-.38,wallZ+frontSign*.27);
+ // Pilares, grade de entrada e calçada
+ for(const px of [x-w/2-.25,x+w/2+.25]){
+   box(.42,1.65,.48,0xe1d7c5,px,-.33,wallZ+frontSign*.06);
+   box(.5,.12,.55,0xf0e8d9,px,.55,wallZ+frontSign*.06);
+ }
+ box(w+1.5,.22,2.45,concreteMat,x,-1.03,front+frontSign*1.65);
+ // Caixa de correio, luminária e ar-condicionado
+ box(.42,.38,.3,0x65716d,x-2.08,-.28,wallZ+frontSign*.32);
+ box(.16,.3,.12,0x252a2b,x+2.25,1.25,front+frontSign*.12);
+ box(.42,.06,.32,0xffe7a8,x+2.25,1.08,front+frontSign*.16);
+ if(i%3===0){box(.82,.4,.48,0xe2e3dc,x+2.12,1.72,front-frontSign*.18);box(.58,.06,.5,0x9fa6a4,x+2.12,1.5,front-frontSign*.18)}
  if(i%2===0){cylinder(.025,.025,1.8,0x555c5c,x-1.8,h+.7,z);cylinder(.02,.02,1.2,0x555c5c,x-1.8,h+1.3,z,6).rotation.z=Math.PI/2;}
 }
+
 for(let i=0;i<11;i++){
  const x=-46+i*9.2;
  makeHouse(x,-29,i,1);
@@ -203,6 +223,56 @@ function car(x,z,color){
 }
 car(-18,-8,0x8d3730);car(16,-18,0xb8b8ad);car(42,-8,0x315b76);
 
+// V7: pequenos elementos urbanos para dar escala e vida ao bairro.
+function streetLamp(x,z){
+ cylinder(.075,.11,5.8,0x454b4d,x,1.65,z,10);
+ const arm=new THREE.Mesh(new THREE.CylinderGeometry(.045,.045,1.35,8),mat(0x454b4d));
+ arm.rotation.z=Math.PI/2;arm.position.set(x+.58,4.35,z);scene.add(arm);
+ const head=box(.48,.14,.28,0x333b3d,x+1.12,4.3,z,{metalness:.25});
+ const glow=mesh(new THREE.SphereGeometry(.17,10,8),new THREE.MeshBasicMaterial({color:0xffe3a1}),x+1.12,4.17,z,false);
+ glow.scale.set(1,.3,1);
+}
+for(const z of [-4.8,-21.3]) for(let x=-42;x<=42;x+=21) streetLamp(x,z);
+function bin(x,z,color=0x3d6656){
+ const g=new THREE.Group();
+ const body=new THREE.Mesh(new THREE.BoxGeometry(.62,.9,.58),mat(color));body.position.y=-.55;g.add(body);
+ const lid=new THREE.Mesh(new THREE.BoxGeometry(.68,.1,.62),mat(0x252b2c));lid.position.y=-.05;g.add(lid);
+ for(const dx of [-.2,.2]){const wheel=new THREE.Mesh(new THREE.CylinderGeometry(.07,.07,.08,8),mat(0x171b1c));wheel.rotation.z=Math.PI/2;wheel.position.set(dx,-1.02,.25);g.add(wheel)}
+ g.position.set(x,0,z);scene.add(g);
+}
+bin(-9,-5.4);bin(27,-20.2,0x526b78);bin(-34,-20.2,0x8a6048);
+function bench(x,z){
+ for(let i=0;i<4;i++)box(1.8,.09,.13,0x76543b,x,-.1+i*.14,z-.25+i*.16);
+ for(const dx of [-.7,.7]){box(.12,.85,.12,0x343a3b,x+dx,-.52,z);box(.12,.12,.85,0x343a3b,x+dx,-.82,z)}
+}
+bench(31,-5.4);bench(-39,-5.4);
+function motorcycle(x,z,color=0x25292b){
+ const g=new THREE.Group();
+ for(const dx of [-.68,.68]){const w=new THREE.Mesh(new THREE.TorusGeometry(.29,.075,8,16),mat(0x17191a));w.rotation.y=Math.PI/2;w.position.set(dx,-.72,0);g.add(w)}
+ const frame=new THREE.Mesh(new THREE.BoxGeometry(1.05,.18,.18),mat(0x55595a,.55,.35));frame.position.y=-.38;g.add(frame);
+ const tank=new THREE.Mesh(new THREE.SphereGeometry(.3,12,9),mat(color,.48,.25));tank.scale.set(1,.62,.72);tank.position.set(-.08,-.2,0);g.add(tank);
+ const seat=new THREE.Mesh(new THREE.BoxGeometry(.62,.13,.32),mat(0x202020));seat.position.set(.38,-.08,0);g.add(seat);
+ const fork=new THREE.Mesh(new THREE.CylinderGeometry(.045,.045,.75,8),mat(0x9ba1a1,.35,.65));fork.position.set(-.68,-.32,0);fork.rotation.z=-.2;g.add(fork);
+ g.position.set(x,-.1,z);g.rotation.y=Math.PI/2;g.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true}});scene.add(g);
+}
+motorcycle(-5,-5.1,0x9c332b);motorcycle(36,-20.1,0x315b76);
+// Faixas de pedestres e lombada para reforçar a leitura da rua.
+for(let i=0;i<7;i++)box(1.15,.025,3.4,0xd9d6ca,-4+i*1.35,-1.075,-13);
+box(7,.12,.55,0xb6a995,12,-1.08,-13);
+for(let i=0;i<6;i++)box(.9,.018,.22,0xe5dfcf,9+i*1.1,-1.005,-13);
+// Pequeno ponto comercial com toldo e placa sem texto para evitar artefatos tipográficos.
+box(4.8,2.7,.22,0xd5c6a8,-33,.05,-28.0);
+box(5.1,.22,.65,0x8e3f32,-33,1.48,-27.75);
+for(let i=0;i<5;i++)box(.12,.62,.7,i%2?0xe6d4b5:0x8e3f32,-35+i*.95,1.05,-27.7);
+box(2.1,1.15,.12,0x42616b,-33,.3,-27.82);
+box(2.3,.12,.2,0xe8ddc9,-33,.91,-27.72);
+// Vasos e arbustos junto às fachadas.
+function planter(x,z){
+ const pot=new THREE.Mesh(new THREE.CylinderGeometry(.34,.26,.48,10),mat(0x9a6349));pot.position.set(x,-.86,z);scene.add(pot);
+ for(let i=0;i<5;i++){const leaf=new THREE.Mesh(new THREE.SphereGeometry(.25,8,7),mat([0x456b3e,0x547c46,0x6c8b50][i%3]));leaf.position.set(x+Math.cos(i*1.25)*.2,-.42+Math.sin(i)*.1,z+Math.sin(i*1.25)*.2);leaf.scale.y=1.5;scene.add(leaf)}
+}
+for(const x of [-44,-25,-7,11,29,46])planter(x,-5.1);
+
 // Nuvens volumétricas leves
 const clouds=[];
 for(let i=0;i<11;i++){
@@ -235,24 +305,31 @@ function makeKite(color=0xff5533){
  g.userData.bows=bows;g.scale.setScalar(.88);return g;
 }
 function makePerson(color=0x355c72){
- const g=new THREE.Group(), shirt=mat(color), skin=mat(0xb98260), pants=mat(0x27323b), shoe=mat(0x202326);
+ const g=new THREE.Group(), shirt=mat(color), skin=mat(0x986b50), pants=mat(0x252d35), shoe=mat(0x171b1e), hairMat=mat(0x211c19);
  const legs=[],arms=[];
- const torso=new THREE.Mesh(new THREE.CapsuleGeometry(.31,.68,4,8),shirt);torso.position.y=.98;g.add(torso);
- const head=new THREE.Mesh(new THREE.SphereGeometry(.25,14,12),skin);head.position.y=1.67;g.add(head);
- const hair=new THREE.Mesh(new THREE.SphereGeometry(.26,12,9),mat(0x29221e));hair.position.set(0,1.79,0);hair.scale.y=.55;g.add(hair);
- for(const x of [-.15,.15]){
-  const leg=new THREE.Mesh(new THREE.CapsuleGeometry(.105,.52,3,7),pants);leg.position.set(x,.28,0);g.add(leg);legs.push(leg);
-  const foot=new THREE.Mesh(new THREE.BoxGeometry(.22,.12,.36),shoe);foot.position.set(x,.02,.08);g.add(foot);
- }
+ const torso=new THREE.Mesh(new THREE.CapsuleGeometry(.29,.62,5,10),shirt);torso.position.y=1.02;g.add(torso);
+ // Gola, cintura e detalhes da roupa
+ const neck=new THREE.Mesh(new THREE.CylinderGeometry(.105,.12,.18,10),skin);neck.position.y=1.43;g.add(neck);
+ const belt=new THREE.Mesh(new THREE.BoxGeometry(.47,.09,.3),mat(0x303238));belt.position.y=.66;g.add(belt);
+ const head=new THREE.Mesh(new THREE.SphereGeometry(.235,18,16),skin);head.position.y=1.69;head.scale.set(.9,1.12,.92);g.add(head);
+ const hair=new THREE.Mesh(new THREE.SphereGeometry(.245,16,12),hairMat);hair.position.set(0,1.82,-.025);hair.scale.set(1,.62,1);g.add(hair);
+ // Orelhas, nariz e olhos voltados para a frente (-Z)
+ for(const x of [-.225,.225]){const ear=new THREE.Mesh(new THREE.SphereGeometry(.055,8,8),skin);ear.position.set(x,1.68,0);g.add(ear)}
+ const nose=new THREE.Mesh(new THREE.SphereGeometry(.045,8,8),skin);nose.position.set(0,1.67,-.22);nose.scale.set(.7,1,.8);g.add(nose);
+ for(const x of [-.075,.075]){const eye=new THREE.Mesh(new THREE.SphereGeometry(.018,8,8),mat(0x201b19));eye.position.set(x,1.72,-.214);g.add(eye)}
  for(const x of [-1,1]){
-  const arm=new THREE.Mesh(new THREE.CapsuleGeometry(.09,.52,3,7),skin);arm.position.set(x*.39,1.08,0);arm.rotation.z=x*.32;g.add(arm);arms.push(arm);
+  const leg=new THREE.Mesh(new THREE.CapsuleGeometry(.105,.52,4,8),pants);leg.position.set(x*.15,.31,0);g.add(leg);legs.push(leg);
+  const foot=new THREE.Mesh(new THREE.BoxGeometry(.22,.13,.38),shoe);foot.position.set(x*.15,.045,-.035);g.add(foot);
+  const arm=new THREE.Mesh(new THREE.CapsuleGeometry(.085,.48,4,8),skin);arm.position.set(x*.37,1.08,0);arm.rotation.z=x*.27;g.add(arm);arms.push(arm);
+  const sleeve=new THREE.Mesh(new THREE.CylinderGeometry(.105,.105,.24,10),shirt);sleeve.position.set(x*.37,1.27,0);sleeve.rotation.z=x*.27;g.add(sleeve);
  }
- g.traverse(o=>{if(o.isMesh)o.castShadow=true});g.userData.legs=legs;g.userData.arms=arms;return g;
+ g.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true}});g.userData.legs=legs;g.userData.arms=arms;return g;
 }
+
 const player=makePerson();scene.add(player);player.position.set(0,-1.15,-10);
 let walkPhase=0;
-const cameraOffset=new THREE.Vector3(0,4.6,8.8);
-const cameraLookOffset=new THREE.Vector3(0,1.35,-4.6);
+const cameraOffset=new THREE.Vector3(0,4.2,9.8);
+const cameraLookOffset=new THREE.Vector3(0,1.45,-5.2);
 const kite=makeKite(0xe65c3b);scene.add(kite);
 const lineMat=new THREE.LineBasicMaterial({color:0xf7f0dd});
 let tether;
