@@ -45,3 +45,10 @@ Esta atualização é principalmente gráfica. A mecânica de corte online conti
 - Texturas procedurais leves para asfalto, concreto, gramado, reboco e telhas.
 - Câmera mais afastada e enquadramento reposicionado para mostrar melhor a rua.
 - Personagem começa na rua, evitando que a fachada da casa ocupe o primeiro plano.
+
+
+## V5 – câmera em terceira pessoa
+- Câmera acompanha o personagem por trás, com enquadramento mais próximo.
+- Personagem permanece visível durante a movimentação.
+- Animação simples de braços e pernas ao andar.
+- Mantidos os controles, o modo livre e a conexão multiplayer da V4.

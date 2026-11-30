@@ -5,8 +5,8 @@ const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x8fc8e8);
 scene.fog = new THREE.Fog(0x9bc9df, 55, 155);
 
-const camera = new THREE.PerspectiveCamera(58, innerWidth / innerHeight, .1, 240);
-camera.position.set(0, 10, 29);
+const camera = new THREE.PerspectiveCamera(66, innerWidth / innerHeight, .1, 260);
+camera.position.set(0, 3.8, 2);
 
 const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
 renderer.setPixelRatio(Math.min(devicePixelRatio, 1.65));
@@ -236,19 +236,23 @@ function makeKite(color=0xff5533){
 }
 function makePerson(color=0x355c72){
  const g=new THREE.Group(), shirt=mat(color), skin=mat(0xb98260), pants=mat(0x27323b), shoe=mat(0x202326);
+ const legs=[],arms=[];
  const torso=new THREE.Mesh(new THREE.CapsuleGeometry(.31,.68,4,8),shirt);torso.position.y=.98;g.add(torso);
  const head=new THREE.Mesh(new THREE.SphereGeometry(.25,14,12),skin);head.position.y=1.67;g.add(head);
  const hair=new THREE.Mesh(new THREE.SphereGeometry(.26,12,9),mat(0x29221e));hair.position.set(0,1.79,0);hair.scale.y=.55;g.add(hair);
  for(const x of [-.15,.15]){
-  const leg=new THREE.Mesh(new THREE.CapsuleGeometry(.105,.52,3,7),pants);leg.position.set(x,.28,0);g.add(leg);
+  const leg=new THREE.Mesh(new THREE.CapsuleGeometry(.105,.52,3,7),pants);leg.position.set(x,.28,0);g.add(leg);legs.push(leg);
   const foot=new THREE.Mesh(new THREE.BoxGeometry(.22,.12,.36),shoe);foot.position.set(x,.02,.08);g.add(foot);
  }
  for(const x of [-1,1]){
-  const arm=new THREE.Mesh(new THREE.CapsuleGeometry(.09,.52,3,7),skin);arm.position.set(x*.39,1.08,0);arm.rotation.z=x*.32;g.add(arm);
+  const arm=new THREE.Mesh(new THREE.CapsuleGeometry(.09,.52,3,7),skin);arm.position.set(x*.39,1.08,0);arm.rotation.z=x*.32;g.add(arm);arms.push(arm);
  }
- g.traverse(o=>{if(o.isMesh)o.castShadow=true});return g;
+ g.traverse(o=>{if(o.isMesh)o.castShadow=true});g.userData.legs=legs;g.userData.arms=arms;return g;
 }
 const player=makePerson();scene.add(player);player.position.set(0,-1.15,-10);
+let walkPhase=0;
+const cameraOffset=new THREE.Vector3(0,4.6,8.8);
+const cameraLookOffset=new THREE.Vector3(0,1.35,-4.6);
 const kite=makeKite(0xe65c3b);scene.add(kite);
 const lineMat=new THREE.LineBasicMaterial({color:0xf7f0dd});
 let tether;
@@ -328,8 +332,17 @@ function animate(t){
  if(playing){
   const l=keys.a||keys.arrowleft||touch.left,r=keys.d||keys.arrowright||touch.right;
   const f=keys.w||keys.arrowup||touch.up,b=keys.s||keys.arrowdown||touch.down;
-  player.position.x+=((r?1:0)-(l?1:0))*dt*4.7;
-  player.position.z+=((b?1:0)-(f?1:0))*dt*4.7;
+  const moveX=((r?1:0)-(l?1:0)), moveZ=((b?1:0)-(f?1:0));
+  player.position.x+=moveX*dt*4.7;
+  player.position.z+=moveZ*dt*4.7;
+  const moving=Math.abs(moveX)+Math.abs(moveZ)>0;
+  if(moving){
+   player.rotation.y=Math.atan2(moveX,-moveZ);
+   walkPhase+=dt*9;
+  }
+  const swing=moving?Math.sin(walkPhase)*.48:0;
+  player.userData.legs.forEach((leg,i)=>{leg.rotation.x=i===0?swing:-swing});
+  player.userData.arms.forEach((arm,i)=>{arm.rotation.x=i===0?-swing*.55:swing*.55});
   player.position.x=THREE.MathUtils.clamp(player.position.x,-48,48);
   player.position.z=THREE.MathUtils.clamp(player.position.z,-40,15);
   const kiteLeft=keys.arrowleft||touch.left,kiteRight=keys.arrowright||touch.right;
@@ -339,10 +352,11 @@ function animate(t){
   kite.rotation.z=THREE.MathUtils.lerp(kite.rotation.z,(kiteLeft?.25:0)+(kiteRight?-.25:0),.08);
   kite.userData.bows.forEach((b,i)=>{b.position.x=Math.sin(t*.004+i)*.1});
   bots.forEach((o,i)=>{if(!o.alive||online)return;o.phase+=dt;o.kite.position.x=Math.sin(o.phase*.65+i)*8;o.kite.position.y=5+Math.sin(o.phase*1.3+i)*2;o.kite.position.z=-8-i*2+Math.cos(o.phase*.4)*2;o.kite.rotation.z=Math.sin(o.phase)*.2});
-  camera.position.x=THREE.MathUtils.lerp(camera.position.x,player.position.x*.35,.035);
-  camera.position.z=THREE.MathUtils.lerp(camera.position.z,player.position.z+23,.035);
-  camera.position.y=THREE.MathUtils.lerp(camera.position.y,10,.04);
-  camera.lookAt(player.position.x,2.5,player.position.z-9);
+  // Câmera em terceira pessoa: acompanha por trás e mantém o personagem visível.
+  const desiredCamera=player.position.clone().add(cameraOffset);
+  camera.position.lerp(desiredCamera,.095);
+  const lookTarget=player.position.clone().add(cameraLookOffset);
+  camera.lookAt(lookTarget);
   setLine();
   if(online&&socket&&t-lastSend>70){socket.emit('move',{x:kite.position.x,y:kite.position.y,z:kite.position.z,rot:kite.rotation.z});lastSend=t}
  }

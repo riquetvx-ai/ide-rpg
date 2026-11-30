@@ -1,8 +1,8 @@
 {
   "name": "guerra-de-pipas",
-  "version": "4.0.0",
+  "version": "5.0.0",
   "private": true,
-  "description": "Guerra de Pipas 3D - bairros brasileiros com texturas e cenário ampliado",
+  "description": "Guerra de Pipas 3D - câmera em terceira pessoa e movimentação do personagem",
   "main": "server.js",
   "scripts": {
     "start": "node server.js"
