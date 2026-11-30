@@ -296,13 +296,16 @@ function makeKite(color=0xff5533){
  const spine=new THREE.Mesh(new THREE.CylinderGeometry(.022,.022,2.15,6),wood);spine.position.z=.08;g.add(spine);
  const cross=new THREE.Mesh(new THREE.CylinderGeometry(.018,.018,1.55,6),wood);cross.rotation.z=Math.PI/2;cross.position.z=.08;g.add(cross);
  const tailMat=mat(0xf3e6c9);
- const tail=new THREE.Mesh(new THREE.CylinderGeometry(.014,.01,2.5,5),tailMat);tail.position.y=-2.05;g.add(tail);
+ const tailGeo=new THREE.BufferGeometry();
+ const tailCount=18, tailPositions=new Float32Array((tailCount+1)*3);
+ tailGeo.setAttribute('position',new THREE.BufferAttribute(tailPositions,3));
+ const tailLine=new THREE.Line(tailGeo,new THREE.LineBasicMaterial({color:0xf3e6c9,linewidth:2}));g.add(tailLine);
  const bows=[];
- for(let i=0;i<5;i++){
-  const bow=new THREE.Mesh(new THREE.SphereGeometry(.12,8,6),mat(i%2?0xf4e7ce:color));
+ for(let i=0;i<7;i++){
+  const bow=new THREE.Mesh(new THREE.SphereGeometry(.105,8,6),mat(i%2?0xf4e7ce:color));
   bow.position.set(Math.sin(i*1.8)*.09,-1.2-i*.43,.02);g.add(bow);bows.push(bow);
  }
- g.userData.bows=bows;g.scale.setScalar(.88);return g;
+ g.userData.bows=bows;g.userData.tailLine=tailLine;g.scale.setScalar(.88);return g;
 }
 function makePerson(color=0x355c72){
  const g=new THREE.Group(), shirt=mat(color), skin=mat(0x986b50), pants=mat(0x252d35), shoe=mat(0x171b1e), hairMat=mat(0x211c19);
@@ -331,12 +334,22 @@ let walkPhase=0;
 const cameraOffset=new THREE.Vector3(0,4.2,9.8);
 const cameraLookOffset=new THREE.Vector3(0,1.45,-5.2);
 const kite=makeKite(0xe65c3b);scene.add(kite);
-const lineMat=new THREE.LineBasicMaterial({color:0xf7f0dd});
+const kiteVelocity=new THREE.Vector3(0,0,0);
+let windAngle=-.42,windStrength=1.15,windChange=0;
+const lineMat=new THREE.LineBasicMaterial({color:0xf7f0dd,transparent:true,opacity:.88});
 let tether;
+let lineTension=0;
 function setLine(){
- if(tether){scene.remove(tether);tether.geometry.dispose()}
- const pts=[new THREE.Vector3(player.position.x,player.position.y+1.35,player.position.z),new THREE.Vector3(kite.position.x,kite.position.y-.7,kite.position.z)];
- tether=new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts),lineMat);scene.add(tether);
+ const start=new THREE.Vector3(player.position.x,player.position.y+1.35,player.position.z);
+ const end=new THREE.Vector3(kite.position.x,kite.position.y-.7,kite.position.z);
+ const distance=start.distanceTo(end);
+ lineTension=THREE.MathUtils.clamp((distance-7)/9+Math.abs(kiteVelocity.x)*.035,0,1);
+ const mid=start.clone().lerp(end,.5);mid.y-=.12+(1-lineTension)*.5;
+ const curve=new THREE.QuadraticBezierCurve3(start,mid,end);
+ const points=curve.getPoints(20);
+ if(!tether){tether=new THREE.Line(new THREE.BufferGeometry().setFromPoints(points),lineMat);scene.add(tether)}
+ else {tether.geometry.dispose();tether.geometry=new THREE.BufferGeometry().setFromPoints(points)}
+ lineMat.color.setHSL(.12-lineTension*.12,.22+lineTension*.65,.88-lineTension*.25);
 }
 const bots=[],remote=new Map();
 function addBot(i){
@@ -407,8 +420,8 @@ function animate(t){
  const dt=Math.min(.04,(t-(animate.last||t))/1000);animate.last=t;
  clouds.forEach((c,i)=>{c.position.x+=dt*(.18+i*.018);if(c.position.x>58)c.position.x=-58});
  if(playing){
-  const l=keys.a||keys.arrowleft||touch.left,r=keys.d||keys.arrowright||touch.right;
-  const f=keys.w||keys.arrowup||touch.up,b=keys.s||keys.arrowdown||touch.down;
+  const l=keys.a,r=keys.d;
+  const f=keys.w,b=keys.s;
   const moveX=((r?1:0)-(l?1:0)), moveZ=((b?1:0)-(f?1:0));
   player.position.x+=moveX*dt*4.7;
   player.position.z+=moveZ*dt*4.7;
@@ -419,15 +432,35 @@ function animate(t){
   }
   const swing=moving?Math.sin(walkPhase)*.48:0;
   player.userData.legs.forEach((leg,i)=>{leg.rotation.x=i===0?swing:-swing});
-  player.userData.arms.forEach((arm,i)=>{arm.rotation.x=i===0?-swing*.55:swing*.55});
+  // Braços levantados segurando a linha; oscilam suavemente com a caminhada.
+  player.userData.arms.forEach((arm,i)=>{arm.rotation.x=(i===0?-.72:-.88)+(i===0?-swing*.18:swing*.18);arm.rotation.z=(i===0?-.18:.18)});
   player.position.x=THREE.MathUtils.clamp(player.position.x,-48,48);
   player.position.z=THREE.MathUtils.clamp(player.position.z,-40,15);
+  // Física simplificada: a pipa ganha inércia, reage ao vento e perde estabilidade em rajadas.
+  windChange+=dt;
+  if(windChange>8){windChange=0;windAngle+=(Math.random()-.5)*.65;windStrength=THREE.MathUtils.clamp(windStrength+(Math.random()-.5)*.55,.55,1.9)}
   const kiteLeft=keys.arrowleft||touch.left,kiteRight=keys.arrowright||touch.right;
-  kite.position.x=THREE.MathUtils.lerp(kite.position.x,player.position.x+(kiteRight?3:kiteLeft?-3:Math.sin(t*.0007)*1.5),.035);
-  kite.position.y=THREE.MathUtils.clamp(kite.position.y+((keys.arrowup||touch.up)?dt*4:0)-((keys.arrowdown||touch.down)?dt*4:0),2.5,17);
-  kite.position.z=THREE.MathUtils.lerp(kite.position.z,player.position.z-7,.025);
-  kite.rotation.z=THREE.MathUtils.lerp(kite.rotation.z,(kiteLeft?.25:0)+(kiteRight?-.25:0),.08);
-  kite.userData.bows.forEach((b,i)=>{b.position.x=Math.sin(t*.004+i)*.1});
+  const kiteUp=keys.arrowup||touch.up,kiteDown=keys.arrowdown||touch.down;
+  const windX=Math.cos(windAngle)*windStrength, windZ=Math.sin(windAngle)*windStrength;
+  kiteVelocity.x+=(windX+(kiteRight?5:0)-(kiteLeft?5:0)-(kite.position.x-player.position.x)*.34)*dt;
+  kiteVelocity.y+=((kiteUp?5.8:0)-(kiteDown?5.8:0)+.8*windStrength-(kite.position.y-8)*.12)*dt;
+  kiteVelocity.z+=(windZ*1.4-(kite.position.z-(player.position.z-7))*.42)*dt;
+  kiteVelocity.multiplyScalar(Math.pow(.91,dt*60));
+  kite.position.addScaledVector(kiteVelocity,dt*2.2);
+  kite.position.y=THREE.MathUtils.clamp(kite.position.y,2.5,19);
+  kite.position.x=THREE.MathUtils.clamp(kite.position.x,player.position.x-15,player.position.x+15);
+  kite.rotation.z=THREE.MathUtils.lerp(kite.rotation.z,-kiteVelocity.x*.075,.12);
+  kite.rotation.x=THREE.MathUtils.lerp(kite.rotation.x,kiteVelocity.y*.035,.1);
+  kite.userData.bows.forEach((b,i)=>{b.position.x=Math.sin(t*.004+i*1.7)*(.1+Math.abs(kiteVelocity.x)*.025);b.rotation.z=Math.sin(t*.006+i)*.22});
+  // Rabiola segmentada: cada laço acompanha a rajada com atraso, como tecido leve.
+  bots.forEach(()=>{});
+  const tail=kite.userData.tailLine;
+  if(tail){const a=tail.geometry.attributes.position;for(let j=0;j<=18;j++){const u=j/18;const sway=Math.sin(t*.004-u*5)*(.08+windStrength*.055)*u; a.setXYZ(j,sway,-1.12-u*2.15,Math.cos(t*.003-u*4)*.08*u)}a.needsUpdate=true;tail.geometry.computeBoundingSphere()}
+  const tensionEl=document.getElementById('lineTension');if(tensionEl)tensionEl.textContent=Math.round(lineTension*100)+'%';
+  const tensionBar=document.getElementById('tensionFill');if(tensionBar)tensionBar.style.width=Math.round(lineTension*100)+'%';
+  document.getElementById('kiteHeight').textContent=Math.round(kite.position.y+1)+' m';
+  document.getElementById('windValue').textContent=Math.round(windStrength*10+3)+' km/h';
+  document.getElementById('windArrow').style.transform=`rotate(${windAngle*57.2958}deg)`;
   bots.forEach((o,i)=>{if(!o.alive||online)return;o.phase+=dt;o.kite.position.x=Math.sin(o.phase*.65+i)*8;o.kite.position.y=5+Math.sin(o.phase*1.3+i)*2;o.kite.position.z=-8-i*2+Math.cos(o.phase*.4)*2;o.kite.rotation.z=Math.sin(o.phase)*.2});
   // Câmera em terceira pessoa: acompanha por trás e mantém o personagem visível.
   const desiredCamera=player.position.clone().add(cameraOffset);

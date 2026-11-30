@@ -1,8 +1,8 @@
 {
   "name": "guerra-de-pipas",
-  "version": "5.0.0",
+  "version": "9.0.0",
   "private": true,
-  "description": "Guerra de Pipas 3D - câmera em terceira pessoa e movimentação do personagem",
+  "description": "Guerra de Pipas 3D - V9 - rabiola dinâmica, linha curva e indicador de tensão",
   "main": "server.js",
   "scripts": {
     "start": "node server.js"
