@@ -1,43 +1,60 @@
-<!doctype html>
-<html lang="pt-BR">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-  <meta name="theme-color" content="#1c3038">
-  <title>Guerra de Pipas</title>
-  <link rel="stylesheet" href="/style.css">
-</head>
-<body>
-  <div id="game"></div>
-  <header class="topbar">
-    <div class="brand">🪁 GUERRA DE PIPAS</div>
-    <div class="stats"><span id="modeLabel">MODO LIVRE</span><span>✂️ <b id="score">0</b></span><span>👥 <b id="players">1</b></span></div>
-  </header>
-  <section id="menu" class="panel">
-    <div class="logo">🪁</div><h1>GUERRA DE PIPAS</h1>
-    <p>Um bairro, muitas pipas e uma disputa pelo céu. Mostre sua habilidade.</p>
-    <input id="playerName" maxlength="16" placeholder="Seu nome" value="Pipeiro">
-    <div class="choices">
-      <button id="offlineBtn" class="primary">JOGAR OFFLINE</button>
-      <button id="onlineBtn">JOGAR ONLINE</button>
-    </div>
-    <small>Visual 3D renovado • Bairro brasileiro • Offline e multiplayer online</small>
-  </section>
-  <aside id="hud" class="hud hidden">
-    <div class="hint" id="hint">WASD: andar • Setas: controlar pipa • Espaço: cortar</div>
-    <div class="wind-panel">VENTO <b id="windValue">12 km/h</b> <span id="windArrow">➤</span><br>ALTURA <b id="kiteHeight">8 m</b><div class="tension-label">TENSÃO DA LINHA <b id="lineTension">0%</b></div><div class="tension-track"><div id="tensionFill"></div></div></div>
-    <button id="cutBtn" class="cut">✂️ CORTAR LINHA</button>
-    <button id="exitBtn" class="exit">SAIR</button>
-  </aside>
-  <div class="mobile-controls" id="mobileControls">
-    <div class="dpad">
-      <button data-key="up">▲</button>
-      <div><button data-key="left">◀</button><button data-key="down">▼</button><button data-key="right">▶</button></div>
-    </div>
-    <button id="mobileCut" class="cut">✂️ CORTAR</button>
-  </div>
-  <div id="toast"></div>
-  <script src="/socket.io/socket.io.js"></script>
-  <script type="module" src="/game.js"></script>
-</body>
-</html>
+<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no"><title>Guerra de Pipas</title>
+<style>
+*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#78bce9;font-family:Arial}canvas{display:block}
+#hud{position:fixed;inset:0;pointer-events:none;color:white;text-shadow:0 2px 4px #172d45}.brand{position:absolute;top:14px;left:16px;font-weight:900;letter-spacing:1px}.stats{position:absolute;right:14px;top:14px;text-align:right;font-size:12px;line-height:1.7}#tip{position:absolute;left:50%;top:62px;transform:translateX(-50%);background:#1026389c;border-radius:20px;padding:8px 12px;font-size:12px;white-space:nowrap}
+#controls{position:fixed;bottom:16px;left:14px;right:14px;display:flex;justify-content:space-between;align-items:end;pointer-events:none}.pad{display:grid;grid-template-columns:46px 46px 46px;grid-template-rows:43px 43px;gap:4px;pointer-events:auto}button{border:1px solid #ffffff77;background:#132b3dbb;color:white;border-radius:11px;font-weight:800;font-size:16px;min-width:44px;min-height:43px;touch-action:none}.pad button:nth-child(1){grid-column:2}.pad button:nth-child(2){grid-column:1;grid-row:2}.pad button:nth-child(3){grid-column:2;grid-row:2}.pad button:nth-child(4){grid-column:3;grid-row:2}.actions{display:flex;gap:7px;pointer-events:auto}.actions button{padding:0 12px;background:#e5a92a;color:#2d2108;border:0}
+#menu{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:#102b4388;color:white;text-align:center}.panel{width:min(90%,390px);padding:26px 22px;border:1px solid #ffffff66;border-radius:20px;background:#122d42ee}.panel h1{margin:0 0 8px;font-size:27px}.panel p{font-size:14px;line-height:1.5;color:#d4e4ee}.panel button{width:100%;margin-top:9px;background:#f2b934;color:#2d2108;border:0;padding:13px}.panel .secondary{background:#e9eef2;color:#233b4d}
+#toast{position:fixed;bottom:105px;left:50%;transform:translateX(-50%);background:#102638dd;color:white;padding:9px 14px;border-radius:18px;font-size:12px;opacity:0;pointer-events:none}
+@media(max-width:600px){.brand{font-size:14px}.stats{font-size:11px}#tip{top:52px;font-size:10px}.panel{padding:21px 17px}}
+</style></head><body>
+<div id="hud"><div class="brand">🪁 GUERRA DE PIPAS</div><div class="stats"><span id="mode">MODO OFFLINE</span><br>VENTO <span id="wind">12</span> km/h<br>LINHA <span id="line">85</span> m</div><div id="tip">Arraste a tela para controlar a pipa • RECOLHER / SOLTAR</div></div>
+<div id="controls"><div class="pad"><button data-move="forward">▲</button><button data-move="left">◀</button><button data-move="back">▼</button><button data-move="right">▶</button></div><div class="actions"><button id="reel">RECOLHER</button><button id="release">SOLTAR</button></div></div><div id="toast"></div>
+<div id="menu"><div class="panel"><div style="font-size:48px">🪁</div><h1>GUERRA DE PIPAS</h1><p>Protótipo 3D em primeira pessoa. Entre no bairro, segure a carretilha e controle sua pipa pelo céu.</p><button id="play">JOGAR OFFLINE</button><button id="online" class="secondary">TENTAR MODO ONLINE</button><p style="font-size:11px">Versão inicial • cenário 3D e controles para celular e PC</p></div></div>
+<script type="module">
+import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
+const scene=new THREE.Scene();scene.background=new THREE.Color(0x72b8e9);scene.fog=new THREE.Fog(0x9db9c8,35,125);
+const camera=new THREE.PerspectiveCamera(70,innerWidth/innerHeight,.1,220);camera.position.set(0,1.68,7);
+const renderer=new THREE.WebGLRenderer({antialias:true});renderer.setPixelRatio(Math.min(devicePixelRatio,1.7));renderer.setSize(innerWidth,innerHeight);renderer.shadowMap.enabled=true;renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.15;document.body.appendChild(renderer.domElement);
+scene.add(new THREE.HemisphereLight(0xd9efff,0x78543b,2));const sun=new THREE.DirectionalLight(0xffe1b2,2.5);sun.position.set(-18,28,12);sun.castShadow=true;scene.add(sun);
+const mat=c=>new THREE.MeshStandardMaterial({color:c,roughness:.9});
+function box(w,h,d,c,x,y,z){const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mat(c));m.position.set(x,y,z);m.castShadow=true;m.receiveShadow=true;scene.add(m);return m}
+const ground=new THREE.Mesh(new THREE.PlaneGeometry(220,220),mat(0x76513b));ground.rotation.x=-Math.PI/2;ground.position.y=-.04;scene.add(ground);
+const road=new THREE.Mesh(new THREE.PlaneGeometry(18,150),mat(0x393c3c));road.rotation.x=-Math.PI/2;road.position.set(0,.005,-24);scene.add(road);
+for(let z=-90;z<48;z+=9){let d=new THREE.Mesh(new THREE.PlaneGeometry(.18,4),mat(0xc9c3a7));d.rotation.x=-Math.PI/2;d.position.set(0,.018,z);scene.add(d)}
+function house(x,z,w=8,h=4,d=7,c=0xb85f37){box(w,h,d,c,x,h/2,z);let roof=new THREE.Mesh(new THREE.ConeGeometry(w*.76,1.4,4),mat(0x743b2c));roof.rotation.y=Math.PI/4;roof.position.set(x,h+.5,z);scene.add(roof);box(1.1,2.2,.12,0x4c3024,x-.9,1.1,z-d/2-.07);for(let wx of [-w*.27,w*.27])box(1.2,1,.13,0x8fc5d1,x+wx,2.3,z-d/2-.08)}
+for(let i=0;i<8;i++){let z=-i*13-3;house(-13,z,8,3.6+(i%3)*.3,7,[0xb96a42,0xc57b50,0x9e5738][i%3]);house(14,z-4,8,4,7,[0xb76b48,0xd08b5a,0x9e5c43][i%3])}
+function tree(x,z,s=1){let t=new THREE.Mesh(new THREE.CylinderGeometry(.18*s,.27*s,2.2*s,7),mat(0x68452c));t.position.set(x,1.1*s,z);scene.add(t);let c=new THREE.Mesh(new THREE.IcosahedronGeometry(1.15*s,1),mat(0x3c7041));c.position.set(x,2.8*s,z);scene.add(c)}
+for(let z=-8;z>-90;z-=18){tree(-6,z,1.1);tree(7,z-7,.9)}
+for(let z=-5;z>-100;z-=28){box(.17,8,.17,0x705c49,-8,4,z);box(.17,8,.17,0x705c49,8,4,z-8);box(17,.12,.12,0x4b4a43,0,7.8,z-4)}
+box(22,.12,30,0x4f7548,0,.04,-68);
+const rig=new THREE.Group();camera.add(rig);scene.add(camera);const skin=mat(0x9b593a),skin2=mat(0xb87550),black=mat(0x171a1c),red=mat(0xc92f25),yellow=mat(0xf2b92f);
+function limb(a,b,r1,r2,material){const v=new THREE.Vector3().subVectors(b,a);let m=new THREE.Mesh(new THREE.CylinderGeometry(r2,r1,v.length(),12),material);m.position.copy(a).add(b).multiplyScalar(.5);m.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),v.normalize());rig.add(m)}
+limb(new THREE.Vector3(-.95,-.85,-1.55),new THREE.Vector3(-.42,-.32,-.72),.17,.13,skin);limb(new THREE.Vector3(.98,-.86,-1.55),new THREE.Vector3(.52,-.28,-.78),.17,.13,skin2);
+const reel=new THREE.Group();reel.position.set(-.05,-.52,-.92);rig.add(reel);let disk=new THREE.Mesh(new THREE.CylinderGeometry(.32,.32,.12,40),black);disk.rotation.z=Math.PI/2;reel.add(disk);let face=new THREE.Mesh(new THREE.CylinderGeometry(.27,.27,.14,40),red);face.rotation.z=Math.PI/2;face.position.x=.09;reel.add(face);let hub=new THREE.Mesh(new THREE.CylinderGeometry(.085,.085,.18,24),yellow);hub.rotation.z=Math.PI/2;hub.position.x=.1;reel.add(hub);
+for(let i=0;i<8;i++){let spoke=new THREE.Mesh(new THREE.BoxGeometry(.025,.43,.035),yellow);spoke.position.x=.105;spoke.rotation.x=i*Math.PI/4;reel.add(spoke)}
+let fist=new THREE.Mesh(new THREE.SphereGeometry(.19,16,12),skin2);fist.position.set(.49,-.25,-.78);rig.add(fist);
+const kite=new THREE.Group();scene.add(kite);const km=new THREE.Mesh(new THREE.BufferGeometry(),new THREE.MeshStandardMaterial({color:0xffb51f,side:THREE.DoubleSide,roughness:.65}));let g=km.geometry;g.setAttribute('position',new THREE.Float32BufferAttribute([0,1.05,0,-.72,0,0,0,-1.05,0,.72,0,0],3));g.setIndex([0,1,2,0,2,3]);g.computeVertexNormals();kite.add(km);
+const rib=mat(0x8c3928);function rod(points,r){let curve=new THREE.CatmullRomCurve3(points.map(p=>new THREE.Vector3(...p)));kite.add(new THREE.Mesh(new THREE.TubeGeometry(curve,24,r,6,false),rib))}
+rod([[0,1.05,.025],[0,0,.025],[0,-1.05,.025]],.025);rod([[-.72,0,.025],[0,0,.025],[.72,0,.025]],.02);
+for(let i=0;i<5;i++){let bow=new THREE.Mesh(new THREE.SphereGeometry(.075,8,6),mat(0xe94a31));bow.position.set(Math.sin(i*1.7)*.16,-1.25-i*.36,.02);kite.add(bow)}
+kite.position.set(1.1,6.6,-14);kite.scale.setScalar(.78);
+const line=new THREE.Line(new THREE.BufferGeometry(),new THREE.LineBasicMaterial({color:0xf7e8bb,transparent:true,opacity:.8}));scene.add(line);
+let lineLength=85,wind=12,yaw=0,pitch=0,playing=false,online=false,socket=null;const keys={},move={};let pointer={x:0,y:0,down:false},time=0;
+const toast=document.getElementById('toast');function say(t){toast.textContent=t;toast.style.opacity=1;clearTimeout(say.t);say.t=setTimeout(()=>toast.style.opacity=0,1700)}
+function start(on){online=on;playing=true;document.getElementById('menu').style.display='none';document.getElementById('mode').textContent=on?'MODO ONLINE':'MODO OFFLINE';say(on?'Conectando ao servidor...':'Boa empinada!');if(on)connect()}
+function connect(){try{socket=new WebSocket((location.protocol==='https:'?'wss':'ws')+'://'+location.host);socket.onopen=()=>say('Conectado ao servidor online');socket.onclose=()=>{online=false;document.getElementById('mode').textContent='MODO OFFLINE';say('Servidor indisponível; continue offline')}}catch{say('Não foi possível conectar')}}
+document.getElementById('play').onclick=()=>start(false);document.getElementById('online').onclick=()=>start(true);
+addEventListener('keydown',e=>{keys[e.key.toLowerCase()]=true});addEventListener('keyup',e=>keys[e.key.toLowerCase()]=false);
+renderer.domElement.addEventListener('pointerdown',e=>{pointer.down=true;pointer.x=e.clientX;pointer.y=e.clientY;renderer.domElement.setPointerCapture(e.pointerId)});
+renderer.domElement.addEventListener('pointermove',e=>{if(pointer.down&&playing){yaw-=(e.clientX-pointer.x)*.003;pitch+=(e.clientY-pointer.y)*.0025;pitch=THREE.MathUtils.clamp(pitch,-.65,.65);pointer.x=e.clientX;pointer.y=e.clientY}});
+renderer.domElement.addEventListener('pointerup',()=>pointer.down=false);
+document.querySelectorAll('[data-move]').forEach(b=>{let k=b.dataset.move;b.addEventListener('pointerdown',e=>{e.preventDefault();move[k]=true});['pointerup','pointerleave','pointercancel'].forEach(ev=>b.addEventListener(ev,()=>move[k]=false))});
+let reelIn=false,reelOut=false;for(const [id,k] of [['reel','in'],['release','out']]){let b=document.getElementById(id);b.addEventListener('pointerdown',e=>{e.preventDefault();if(k==='in')reelIn=true;else reelOut=true});['pointerup','pointerleave','pointercancel'].forEach(ev=>b.addEventListener(ev,()=>{if(k==='in')reelIn=false;else reelOut=false}))}
+function updateLine(){let a=new THREE.Vector3(-.05,-.52,-.92);camera.localToWorld(a);let end=kite.position.clone(),mid=a.clone().lerp(end,.52);mid.y+=.65+Math.sin(time*2)*.18;let curve=new THREE.QuadraticBezierCurve3(a,mid,end);line.geometry.dispose();line.geometry=new THREE.BufferGeometry().setFromPoints(curve.getPoints(36))}
+const clock=new THREE.Clock();function animate(){requestAnimationFrame(animate);let dt=Math.min(clock.getDelta(),.04);time+=dt;if(playing){let f=(keys.w||keys.arrowup||move.forward?1:0)-(keys.s||keys.arrowdown||move.back?1:0),s=(keys.d||keys.arrowright||move.right?1:0)-(keys.a||keys.arrowleft||move.left?1:0);camera.position.x=THREE.MathUtils.clamp(camera.position.x+s*.085,-5,5);camera.position.z=THREE.MathUtils.clamp(camera.position.z+f*.085,-3,18);camera.rotation.order='YXZ';camera.rotation.y=yaw;camera.rotation.x=THREE.MathUtils.clamp(pitch,-.5,.5);
+if(reelIn||keys.shift)lineLength=Math.max(15,lineLength-18*dt);if(reelOut||keys.control)lineLength=Math.min(160,lineLength+22*dt);wind=12+Math.round(Math.sin(time*.24)*4+Math.sin(time*.7)*2);
+kite.position.x=THREE.MathUtils.damp(kite.position.x,Math.sin(time*.65)*2.7+Math.sin(yaw)*1.5,.9,dt);kite.position.y=THREE.MathUtils.damp(kite.position.y,6.7+Math.sin(time*1.3)*.9+pitch*2,.9,dt);kite.position.z=THREE.MathUtils.damp(kite.position.z,-14-lineLength*.07,.9,dt);kite.rotation.z=Math.sin(time*1.5)*.18-yaw*.18;kite.rotation.x=Math.sin(time*.8)*.12-pitch*.18;rig.position.y=Math.sin(time*3)*.012;reel.rotation.x=-.12+Math.sin(time*2)*.035;
+document.getElementById('wind').textContent=wind;document.getElementById('line').textContent=Math.round(lineLength);if(online&&socket&&socket.readyState===1)socket.send(JSON.stringify({type:'move',x:camera.position.x,z:camera.position.z,kiteX:kite.position.x,kiteY:kite.position.y,kiteZ:kite.position.z}));updateLine()}
+renderer.render(scene,camera)}animate();
+addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight)});
+</script></body></html>

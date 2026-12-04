@@ -1,18 +1,12 @@
 {
   "name": "guerra-de-pipas",
-  "version": "9.0.0",
+  "version": "1.0.0",
   "private": true,
-  "description": "Guerra de Pipas 3D - V9 - rabiola dinâmica, linha curva e indicador de tensão",
-  "main": "server.js",
   "scripts": {
     "start": "node server.js"
   },
-  "engines": {
-    "node": ">=18"
-  },
   "dependencies": {
     "express": "^4.21.2",
-    "socket.io": "^4.8.1",
-    "three": "^0.170.0"
+    "ws": "^8.18.0"
   }
 }

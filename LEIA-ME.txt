@@ -1,0 +1,6 @@
+GUERRA DE PIPAS — PROTÓTIPO INICIAL
+Rodar: instale Node.js 18+, abra o terminal nesta pasta, execute npm install e depois npm start. Acesse http://localhost:3000.
+Render: Build Command = npm install | Start Command = npm start.
+Controles PC: WASD/setas para andar; arraste o mouse para olhar e direcionar a pipa; Shift recolhe linha; Ctrl solta linha.
+Celular: botões direcionais e arraste a tela; botões RECOLHER e SOLTAR.
+Esta versão inclui cenário 3D, câmera em primeira pessoa, mãos/carretel, pipa e linha, além de estrutura WebSocket inicial. O multiplayer ainda não sincroniza visualmente os demais jogadores e loja/inventário/física avançada serão etapas futuras. Three.js é carregado por CDN, então precisa de internet para abrir o jogo.
